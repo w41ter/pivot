@@ -46,4 +46,86 @@ final class SearchEngineTests: XCTestCase {
 
         XCTAssertEqual(results.first?.window.id.rawValue, "preferred")
     }
+
+    func testSearchMatchesDirectChineseQuery() {
+        let engine = SearchEngine()
+        let windows = [
+            makeWindow(id: "feishu", appName: "飞书", title: "消息"),
+            makeWindow(id: "finder", appName: "Finder", title: "Documents")
+        ]
+
+        let results = engine.evaluate(query: QueryParser().parse("/win 飞书"), windows: windows, history: .empty)
+
+        XCTAssertEqual(results.map(\.window.id.rawValue), ["feishu"])
+    }
+
+    func testSearchMatchesFullPinyinQuery() {
+        let engine = SearchEngine()
+        let windows = [
+            makeWindow(id: "feishu", appName: "飞书", title: "消息"),
+            makeWindow(id: "finder", appName: "Finder", title: "Documents")
+        ]
+
+        let results = engine.evaluate(query: QueryParser().parse("/win feishu"), windows: windows, history: .empty)
+
+        XCTAssertEqual(results.map(\.window.id.rawValue), ["feishu"])
+    }
+
+    func testSearchMatchesInitialsQuery() {
+        let engine = SearchEngine()
+        let windows = [
+            makeWindow(id: "feishu", appName: "飞书", title: "消息"),
+            makeWindow(id: "finder", appName: "Finder", title: "Documents")
+        ]
+
+        let results = engine.evaluate(query: QueryParser().parse("/win fs"), windows: windows, history: .empty)
+
+        XCTAssertEqual(results.map(\.window.id.rawValue), ["feishu"])
+    }
+
+    func testSearchReturnsChineseAndPinyinMatchesAcrossQueries() {
+        let engine = SearchEngine()
+        let windows = [
+            makeWindow(id: "direct", appName: "飞书", title: "协作"),
+            makeWindow(id: "full", appName: "飞行", title: "feishu project"),
+            makeWindow(id: "initials", appName: "Foo Studio", title: "workspace")
+        ]
+
+        let chineseResults = engine.evaluate(query: QueryParser().parse("/win 飞书"), windows: windows, history: .empty)
+        XCTAssertEqual(chineseResults.map(\.window.id.rawValue), ["direct"])
+
+        let pinyinResults = engine.evaluate(query: QueryParser().parse("/win feishu"), windows: windows, history: .empty)
+        XCTAssertTrue(pinyinResults.map(\.window.id.rawValue).contains("direct"))
+        XCTAssertTrue(pinyinResults.map(\.window.id.rawValue).contains("full"))
+
+        let initialsResults = engine.evaluate(query: QueryParser().parse("/win fs"), windows: windows, history: .empty)
+        XCTAssertTrue(initialsResults.map(\.window.id.rawValue).contains("direct"))
+        XCTAssertTrue(initialsResults.map(\.window.id.rawValue).contains("initials"))
+    }
+
+    func testEnglishSearchExperienceRemainsUnchanged() {
+        let engine = SearchEngine()
+        let windows = [
+            makeWindow(id: "feishu-en", appName: "Feishu", title: "Docs"),
+            makeWindow(id: "finder", appName: "Finder", title: "Documents"),
+            makeWindow(id: "terminal", appName: "Terminal", title: "workspace")
+        ]
+
+        let results = engine.evaluate(query: QueryParser().parse("/win find"), windows: windows, history: .empty)
+
+        XCTAssertEqual(results.map(\.window.id.rawValue), ["finder"])
+    }
+
+    func testMixedFieldPinyinAndEnglishTermsCanMatchTogether() {
+        let engine = SearchEngine()
+        let windows = [
+            makeWindow(id: "feishu-repo", appName: "飞书", title: "Repo Dashboard"),
+            makeWindow(id: "feishu-docs", appName: "飞书", title: "Docs"),
+            makeWindow(id: "repo-only", appName: "Terminal", title: "Repo Dashboard")
+        ]
+
+        let results = engine.evaluate(query: QueryParser().parse("/win feishu repo"), windows: windows, history: .empty)
+
+        XCTAssertEqual(results.map(\.window.id.rawValue), ["feishu-repo"])
+    }
 }

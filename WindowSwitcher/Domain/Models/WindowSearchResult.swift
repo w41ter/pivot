@@ -4,9 +4,13 @@ enum MatchReason: Hashable, Equatable {
     case appExact
     case appPrefix
     case appSubstring
+    case appPhoneticFull
+    case appPhoneticInitials
     case titleExact
     case titlePrefix
     case titleSubstring
+    case titlePhoneticFull
+    case titlePhoneticInitials
     case workingDirSubstring
     case screenExact
     case screenIndex
@@ -47,12 +51,20 @@ private extension MatchReason {
             return "app prefix"
         case .appSubstring:
             return "app substring"
+        case .appPhoneticFull:
+            return "app pinyin"
+        case .appPhoneticInitials:
+            return "app initials"
         case .titleExact:
             return "title exact"
         case .titlePrefix:
             return "title prefix"
         case .titleSubstring:
             return "title substring"
+        case .titlePhoneticFull:
+            return "title pinyin"
+        case .titlePhoneticInitials:
+            return "title initials"
         case .workingDirSubstring:
             return "working directory"
         case .screenExact:

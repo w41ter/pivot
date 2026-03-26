@@ -6,9 +6,14 @@ protocol WindowSearching {
 
 struct SearchEngine: WindowSearching {
     private let scorer: any SearchScoring
+    private let indexBuilder: any WindowSearchIndexBuilding
 
-    init(scorer: any SearchScoring = SearchScorer()) {
+    init(
+        scorer: any SearchScoring = SearchScorer(),
+        indexBuilder: any WindowSearchIndexBuilding = WindowSearchIndexBuilder()
+    ) {
         self.scorer = scorer
+        self.indexBuilder = indexBuilder
     }
 
     func evaluate(query: WindowQuery, windows: [WindowRecord], history: UsageHistory) -> [WindowSearchResult] {
@@ -17,69 +22,62 @@ struct SearchEngine: WindowSearching {
         }
 
         return windows
-            .filter { matches($0, query: query) }
-            .map { window in
-                let score = scorer.score(window: window, query: query, history: history)
+            .compactMap { window in
+                let index = indexBuilder.build(for: window)
+                guard matches(index, query: query) else {
+                    return nil
+                }
+
+                let score = scorer.score(window: window, index: index, query: query, history: history)
                 return WindowSearchResult(window: window, score: score.score, matchReasons: score.matchReasons)
             }
             .sorted(by: compare)
     }
 
-    private func matches(_ window: WindowRecord, query: WindowQuery) -> Bool {
-        guard matchesAppFilter(window, query: query),
-              matchesTitleFilter(window, query: query),
-              matchesScreenFilter(window, query: query),
-              matchesTerms(window, query: query) else {
+    private func matches(_ index: WindowSearchIndex, query: WindowQuery) -> Bool {
+        guard matchesAppFilter(index, query: query),
+              matchesTitleFilter(index, query: query),
+              matchesScreenFilter(index, query: query),
+              matchesTerms(index, query: query) else {
             return false
         }
 
         return true
     }
 
-    private func matchesAppFilter(_ window: WindowRecord, query: WindowQuery) -> Bool {
+    private func matchesAppFilter(_ index: WindowSearchIndex, query: WindowQuery) -> Bool {
         guard let app = SearchScorer.normalize(query.appName) else {
             return true
         }
 
-        return SearchScorer.normalize(window.appName)?.contains(app) == true
+        return index.appName.matches(app)
     }
 
-    private func matchesTitleFilter(_ window: WindowRecord, query: WindowQuery) -> Bool {
+    private func matchesTitleFilter(_ index: WindowSearchIndex, query: WindowQuery) -> Bool {
         guard let title = SearchScorer.normalize(query.title) else {
             return true
         }
 
-        return SearchScorer.normalize(window.title)?.contains(title) == true
+        return index.title.matches(title)
     }
 
-    private func matchesScreenFilter(_ window: WindowRecord, query: WindowQuery) -> Bool {
+    private func matchesScreenFilter(_ index: WindowSearchIndex, query: WindowQuery) -> Bool {
         guard let screenQuery = SearchScorer.normalize(query.screen) else {
             return true
         }
 
-        let screenName = SearchScorer.normalize(window.screen?.name)
-        let screenIndex = window.screen.map { String($0.index) }
-
-        if screenName?.contains(screenQuery) == true {
+        if index.screenName?.contains(screenQuery) == true {
             return true
         }
 
-        if screenIndex == screenQuery {
+        if index.screenIndex == screenQuery {
             return true
         }
 
         return false
     }
 
-    private func matchesTerms(_ window: WindowRecord, query: WindowQuery) -> Bool {
-        let searchableFields = [
-            SearchScorer.normalize(window.appName),
-            SearchScorer.normalize(window.title),
-            SearchScorer.normalize(window.workingDirectory),
-            SearchScorer.normalize(window.screen?.name),
-            window.screen.map { String($0.index) }
-        ].compactMap { $0 }
-
+    private func matchesTerms(_ index: WindowSearchIndex, query: WindowQuery) -> Bool {
         return query.terms
             .map(SearchScorer.normalize)
             .allSatisfy { term in
@@ -87,7 +85,23 @@ struct SearchEngine: WindowSearching {
                     return true
                 }
 
-                return searchableFields.contains { $0.contains(term) }
+                if index.searchableTerms.contains(where: { $0.matches(term) }) {
+                    return true
+                }
+
+                if index.workingDirectory?.contains(term) == true {
+                    return true
+                }
+
+                if index.screenName?.contains(term) == true {
+                    return true
+                }
+
+                if index.screenIndex == term {
+                    return true
+                }
+
+                return false
             }
     }
 

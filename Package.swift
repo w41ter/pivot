@@ -36,7 +36,9 @@ let package = Package(
                 "WindowSwitcher/Platform/Persistence/SettingsStore.swift",
                 "WindowSwitcher/Domain/Search/QueryParser.swift",
                 "WindowSwitcher/Domain/Search/SearchEngine.swift",
-                "WindowSwitcher/Domain/Search/SearchScorer.swift"
+                "WindowSwitcher/Domain/Search/SearchScorer.swift",
+                "WindowSwitcher/Domain/Search/PhoneticEncoding.swift",
+                "WindowSwitcher/Domain/Search/WindowSearchIndex.swift"
             ]
         ),
         .testTarget(

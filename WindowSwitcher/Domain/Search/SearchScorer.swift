@@ -6,7 +6,7 @@ struct SearchScore: Equatable {
 }
 
 protocol SearchScoring {
-    func score(window: WindowRecord, query: WindowQuery, history: UsageHistory) -> SearchScore
+    func score(window: WindowRecord, index: WindowSearchIndex, query: WindowQuery, history: UsageHistory) -> SearchScore
 }
 
 struct SearchScorer: SearchScoring {
@@ -16,36 +16,48 @@ struct SearchScorer: SearchScoring {
         self.currentDate = currentDate
     }
 
-    func score(window: WindowRecord, query: WindowQuery, history: UsageHistory) -> SearchScore {
+    func score(window: WindowRecord, index: WindowSearchIndex, query: WindowQuery, history: UsageHistory) -> SearchScore {
         let normalizedQueryTerms = query.terms.compactMap(Self.normalize)
         let normalizedAppFilter = Self.normalize(query.appName)
         let normalizedTitleFilter = Self.normalize(query.title)
-        let normalizedWorkingDir = Self.normalize(window.workingDirectory)
         let normalizedScreenFilter = Self.normalize(query.screen)
 
         var score = 0.0
         var reasons: [MatchReason] = []
 
         if let appFilter = normalizedAppFilter {
-            let appMatch = fieldMatch(query: appFilter, candidate: Self.normalize(window.appName))
+            let appMatch = fieldMatch(
+                query: appFilter,
+                candidate: index.appName,
+                phoneticFull: .appPhoneticFull,
+                phoneticInitials: .appPhoneticInitials
+            )
             score += appMatch.score
             reasons.append(contentsOf: appMatch.matchReasons)
         }
 
         if let titleFilter = normalizedTitleFilter {
-            let titleMatch = fieldMatch(query: titleFilter, candidate: Self.normalize(window.title), exact: .titleExact, prefix: .titlePrefix, substring: .titleSubstring)
+            let titleMatch = fieldMatch(
+                query: titleFilter,
+                candidate: index.title,
+                exact: .titleExact,
+                prefix: .titlePrefix,
+                substring: .titleSubstring,
+                phoneticFull: .titlePhoneticFull,
+                phoneticInitials: .titlePhoneticInitials
+            )
             score += titleMatch.score
             reasons.append(contentsOf: titleMatch.matchReasons)
         }
 
         for term in normalizedQueryTerms where term.isEmpty == false {
-            let termScore = scoreForFreeTextTerm(term, window: window, normalizedWorkingDir: normalizedWorkingDir)
+            let termScore = scoreForFreeTextTerm(term, index: index)
             score += termScore.score
             reasons.append(contentsOf: termScore.matchReasons)
         }
 
         if let screenFilter = normalizedScreenFilter {
-            let screenMatch = scoreForScreenFilter(screenFilter, window: window)
+            let screenMatch = scoreForScreenFilter(screenFilter, index: index)
             score += screenMatch.score
             reasons.append(contentsOf: screenMatch.matchReasons)
         }
@@ -69,15 +81,12 @@ struct SearchScorer: SearchScoring {
         return SearchScore(score: score, matchReasons: deduplicated(reasons))
     }
 
-    private func scoreForScreenFilter(_ filter: String, window: WindowRecord) -> SearchScore {
-        let screenName = Self.normalize(window.screen?.name)
-        let screenIndex = window.screen.map { String($0.index) }
-
-        if screenIndex == filter {
+    private func scoreForScreenFilter(_ filter: String, index: WindowSearchIndex) -> SearchScore {
+        if index.screenIndex == filter {
             return SearchScore(score: 14, matchReasons: [.screenIndex])
         }
 
-        guard let screenName else {
+        guard let screenName = index.screenName else {
             return SearchScore(score: 0, matchReasons: [])
         }
 
@@ -92,27 +101,38 @@ struct SearchScorer: SearchScoring {
         return SearchScore(score: 0, matchReasons: [])
     }
 
-    private func scoreForFreeTextTerm(_ term: String, window: WindowRecord, normalizedWorkingDir: String?) -> SearchScore {
+    private func scoreForFreeTextTerm(_ term: String, index: WindowSearchIndex) -> SearchScore {
         var score = 0.0
         var reasons: [MatchReason] = []
-        let normalizedApp = Self.normalize(window.appName)
-        let normalizedTitle = Self.normalize(window.title)
 
-        let appMatch = fieldMatch(query: term, candidate: normalizedApp)
+        let appMatch = fieldMatch(
+            query: term,
+            candidate: index.appName,
+            phoneticFull: .appPhoneticFull,
+            phoneticInitials: .appPhoneticInitials
+        )
         if appMatch.score > 0 {
             score += appMatch.score
             reasons.append(contentsOf: appMatch.matchReasons)
             reasons.append(.freeTextTerm(term))
         }
 
-        let titleMatch = fieldMatch(query: term, candidate: normalizedTitle, exact: .titleExact, prefix: .titlePrefix, substring: .titleSubstring)
+        let titleMatch = fieldMatch(
+            query: term,
+            candidate: index.title,
+            exact: .titleExact,
+            prefix: .titlePrefix,
+            substring: .titleSubstring,
+            phoneticFull: .titlePhoneticFull,
+            phoneticInitials: .titlePhoneticInitials
+        )
         if titleMatch.score > 0 {
             score += titleMatch.score
             reasons.append(contentsOf: titleMatch.matchReasons)
             reasons.append(.freeTextTerm(term))
         }
 
-        if let workingDir = normalizedWorkingDir, workingDir.contains(term) {
+        if let workingDir = index.workingDirectory, workingDir.contains(term) {
             score += 6
             reasons.append(.workingDirSubstring)
             reasons.append(.freeTextTerm(term))
@@ -123,25 +143,55 @@ struct SearchScorer: SearchScoring {
 
     private func fieldMatch(
         query: String,
-        candidate: String?,
+        candidate: SearchableTextIndex,
         exact: MatchReason = .appExact,
         prefix: MatchReason = .appPrefix,
-        substring: MatchReason = .appSubstring
+        substring: MatchReason = .appSubstring,
+        phoneticFull: MatchReason,
+        phoneticInitials: MatchReason
     ) -> SearchScore {
-        guard query.isEmpty == false, let candidate else {
+        guard query.isEmpty == false, candidate.normalized.isEmpty == false else {
             return SearchScore(score: 0, matchReasons: [])
         }
 
-        if candidate == query {
+        if candidate.normalized == query {
             return SearchScore(score: 60, matchReasons: [exact])
         }
 
-        if candidate.hasPrefix(query) {
+        if candidate.normalized.hasPrefix(query) {
             return SearchScore(score: 32, matchReasons: [prefix])
         }
 
-        if candidate.contains(query) {
+        if candidate.normalized.contains(query) {
             return SearchScore(score: 16, matchReasons: [substring])
+        }
+
+        if let full = candidate.phonetic?.full {
+            if full == query {
+                return SearchScore(score: 28, matchReasons: [phoneticFull])
+            }
+
+            if full.hasPrefix(query) {
+                return SearchScore(score: 20, matchReasons: [phoneticFull])
+            }
+
+            if full.contains(query) {
+                return SearchScore(score: 12, matchReasons: [phoneticFull])
+            }
+        }
+
+        if let initials = candidate.phonetic?.initials {
+            if initials == query {
+                return SearchScore(score: 10, matchReasons: [phoneticInitials])
+            }
+
+            if initials.hasPrefix(query) {
+                return SearchScore(score: 8, matchReasons: [phoneticInitials])
+            }
+
+            if initials.contains(query) {
+                return SearchScore(score: 6, matchReasons: [phoneticInitials])
+            }
         }
 
         return SearchScore(score: 0, matchReasons: [])
