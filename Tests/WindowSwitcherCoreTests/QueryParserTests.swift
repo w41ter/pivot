@@ -1,0 +1,28 @@
+import XCTest
+@testable import WindowSwitcherCore
+
+final class QueryParserTests: XCTestCase {
+    func testBareInputDefaultsToWinQuery() {
+        let query = QueryParser().parse("vscode cloud")
+
+        XCTAssertEqual(query.command, .win)
+        XCTAssertEqual(query.terms, ["vscode", "cloud"])
+        XCTAssertTrue(query.isValid)
+    }
+
+    func testStructuredFiltersAreExtracted() {
+        let query = QueryParser().parse("/win app:Xcode title:WindowSwitcher screen:2")
+
+        XCTAssertEqual(query.appName, "Xcode")
+        XCTAssertEqual(query.title, "WindowSwitcher")
+        XCTAssertEqual(query.screen, "2")
+        XCTAssertTrue(query.isValid)
+    }
+
+    func testUnsupportedCommandIsInvalid() {
+        let query = QueryParser().parse("/tab safari")
+
+        XCTAssertFalse(query.isValid)
+        XCTAssertEqual(query.terms, [])
+    }
+}

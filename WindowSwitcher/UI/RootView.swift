@@ -2,13 +2,19 @@ import SwiftUI
 
 struct RootView: View {
     @ObservedObject var appCoordinator: AppCoordinator
+    @ObservedObject private var overlayViewModel: OverlayViewModel
+
+    init(appCoordinator: AppCoordinator) {
+        self.appCoordinator = appCoordinator
+        self.overlayViewModel = appCoordinator.overlayViewModel
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             Text("Window Switcher")
                 .font(.largeTitle.weight(.semibold))
 
-            Text("Milestone 1 foundation now includes discovery, metadata normalization, and direct activation of discovered windows.")
+            Text("Milestone 2 search is wired with live filtering, ranked results, and keyboard-first activation.")
                 .foregroundStyle(.secondary)
 
             Text("Global shortcut: `Option+Space`")
@@ -31,12 +37,22 @@ struct RootView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            PlaceholderOverlayView(
-                state: appCoordinator.overlayState,
-                onRequestAccessibilityPermission: appCoordinator.requestAccessibilityPermission,
-                onRefreshSnapshot: appCoordinator.refreshDiscoveredWindows,
-                onActivateWindow: appCoordinator.activateWindow
-            )
+            if appCoordinator.overlayState.isVisible {
+                PlaceholderOverlayView(
+                    viewModel: overlayViewModel,
+                    onRefreshSnapshot: appCoordinator.refreshDiscoveredWindows,
+                    onRequestAccessibilityPermission: appCoordinator.requestAccessibilityPermission,
+                    onRefreshAccessibilityStatus: appCoordinator.refreshAccessibilityStatus
+                )
+            } else {
+                ContentUnavailableView(
+                    "Overlay Hidden",
+                    systemImage: "rectangle.slash",
+                    description: Text("Press Option+Space or use the controls below to open the searchable overlay.")
+                )
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: 220)
+            }
 
             HStack(spacing: 12) {
                 Button("Toggle Overlay") {

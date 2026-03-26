@@ -1,5 +1,6 @@
-import Foundation
 import AppKit
+import Combine
+import Foundation
 
 @MainActor
 protocol AppCoordinating: AnyObject {
@@ -9,12 +10,15 @@ protocol AppCoordinating: AnyObject {
     func refreshAccessibilityStatus()
     func refreshDiscoveredWindows()
     func activateWindow(_ window: WindowRecord)
+    func resetOverlay()
 }
 
 @MainActor
 final class AppCoordinator: ObservableObject, AppCoordinating {
     @Published private(set) var overlayState: OverlayViewState = .hidden
     @Published private(set) var accessibilityStatus: AccessibilityStatus = .notDetermined
+
+    let overlayViewModel: OverlayViewModel
 
     private let overlayPresenter: OverlayPresenting
     private let permissionService: PermissionChecking
@@ -23,6 +27,9 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
     private let windowDiscoveryService: WindowDiscovering
     private let metadataResolver: WindowMetadataResolving
     private let windowActivationService: WindowActivating
+    private let historyStore: InMemoryUsageHistoryStore
+
+    private var cancellables: Set<AnyCancellable> = []
     private var hasStarted = false
 
     init(
@@ -41,6 +48,33 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
         self.windowDiscoveryService = windowDiscoveryService
         self.metadataResolver = metadataResolver
         self.windowActivationService = windowActivationService
+
+        let historyStore = InMemoryUsageHistoryStore()
+        self.historyStore = historyStore
+        self.overlayViewModel = OverlayViewModel(
+            initialPermissionState: permissionService.accessibilityStatus(),
+            searchUseCase: SearchUseCase(historyStore: historyStore),
+            permissionStatusProvider: { permissionService.accessibilityStatus() },
+            permissionRequester: { permissionService.requestAccessibilityPermission() },
+            windowActivator: { try windowActivationService.activate(window: $0) },
+            activationRecorder: { windowID, queryFingerprint, date in
+                historyStore.recordActivation(windowID: windowID, queryFingerprint: queryFingerprint, at: date)
+            },
+            onDismissRequested: {
+                overlayPresenter.hide()
+            }
+        )
+
+        overlayViewModel.$state
+            .sink { [weak self] state in
+                guard let self else { return }
+                self.overlayState = state
+                self.overlayPresenter.update(state: state)
+            }
+            .store(in: &cancellables)
+
+        self.accessibilityStatus = permissionService.accessibilityStatus()
+        self.overlayState = overlayViewModel.state
     }
 
     func start() {
@@ -65,34 +99,29 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
     }
 
     func toggleOverlay() {
-        let nextState: OverlayViewState
-
         if overlayState.isVisible {
-            overlayPresenter.hide()
-            nextState = .hidden
+            overlayViewModel.dismiss()
             AppLogger.coordination.info("Overlay hidden from coordinator")
-        } else {
-            nextState = loadOverlayStateForInvocation()
-            overlayPresenter.update(state: nextState)
-            if nextState.isVisible {
-                NSApp.activate(ignoringOtherApps: true)
-            }
-            AppLogger.coordination.info(
-                "Overlay shown from coordinator with accessibility status \(self.accessibilityStatus.displayName, privacy: .public)"
-            )
+            return
         }
 
-        overlayState = nextState
+        showOverlay()
     }
 
     func requestAccessibilityPermission() {
         permissionService.requestAccessibilityPermission()
         refreshAccessibilityStatus()
 
-        if overlayState.isVisible {
-            let nextState = loadOverlayStateForCurrentStatus()
-            overlayPresenter.update(state: nextState)
-            overlayState = nextState
+        guard overlayState.isVisible else { return }
+
+        if accessibilityStatus == .authorized {
+            refreshDiscoveredWindows()
+        } else {
+            overlayViewModel.present(
+                windows: [],
+                queryText: overlayState.queryText,
+                permissionState: accessibilityStatus
+            )
         }
     }
 
@@ -105,61 +134,55 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
 
     func resetOverlay() {
         refreshAccessibilityStatus()
-        overlayPresenter.update(state: .hidden)
-        overlayState = .hidden
-
+        overlayViewModel.dismiss()
         AppLogger.coordination.info("Overlay state reset")
     }
 
     func refreshDiscoveredWindows() {
-        let nextState = loadOverlayStateForCurrentStatus()
-        overlayPresenter.update(state: nextState)
-        overlayState = nextState
-    }
-
-    func activateWindow(_ window: WindowRecord) {
-        do {
-            try windowActivationService.activate(window: window)
-            overlayPresenter.hide()
-            overlayState = .hidden
-        } catch {
-            let nextState = OverlayViewState.discoveredWindows(
-                overlayState.windows,
-                statusMessage: "Activation failed for \(window.appName): \(String(describing: error))"
-            )
-            overlayPresenter.update(state: nextState)
-            overlayState = nextState
-            AppLogger.coordination.error(
-                "Window activation failed for \(window.appName, privacy: .public) / \(window.title, privacy: .public): \(String(describing: error), privacy: .public)"
-            )
-        }
-    }
-
-    private func loadOverlayStateForInvocation() -> OverlayViewState {
         refreshAccessibilityStatus()
 
         if accessibilityStatus == .authorized {
-            return discoveredWindowState()
-        }
-
-        if accessibilityStatus == .notDetermined {
-            permissionService.requestAccessibilityPermission()
-            refreshAccessibilityStatus()
-        }
-
-        return loadOverlayStateForCurrentStatus()
-    }
-
-    private func loadOverlayStateForCurrentStatus() -> OverlayViewState {
-        switch accessibilityStatus {
-        case .authorized:
-            discoveredWindowState()
-        case .denied, .notDetermined:
-            .permissionRequired(status: accessibilityStatus)
+            overlayViewModel.present(
+                windows: discoveredWindowRecords(),
+                queryText: overlayState.isVisible ? overlayState.queryText : "",
+                permissionState: accessibilityStatus
+            )
+        } else {
+            overlayViewModel.present(
+                windows: [],
+                queryText: overlayState.isVisible ? overlayState.queryText : "",
+                permissionState: accessibilityStatus
+            )
         }
     }
 
-    private func discoveredWindowState() -> OverlayViewState {
+    func activateWindow(_ window: WindowRecord) {
+        guard let index = overlayViewModel.state.results.firstIndex(where: { $0.window.id == window.id }) else {
+            return
+        }
+
+        overlayViewModel.selectResult(at: index)
+        Task {
+            await overlayViewModel.confirmSelection()
+        }
+    }
+
+    private func showOverlay() {
+        refreshAccessibilityStatus()
+
+        let windows = accessibilityStatus == .authorized ? discoveredWindowRecords() : []
+        overlayViewModel.present(windows: windows, queryText: "", permissionState: accessibilityStatus)
+
+        if overlayState.isVisible {
+            NSApp.activate(ignoringOtherApps: true)
+        }
+
+        AppLogger.coordination.info(
+            "Overlay shown from coordinator with accessibility status \(self.accessibilityStatus.displayName, privacy: .public)"
+        )
+    }
+
+    private func discoveredWindowRecords() -> [WindowRecord] {
         let activeScreenName = screenService.currentActiveScreen()?.name ?? "unknown"
 
         do {
@@ -171,18 +194,18 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
                 with \(records.count, privacy: .public) candidate windows
                 """
             )
-            let statusMessage = records.isEmpty
-                ? "No switchable windows were discovered on this snapshot."
-                : "Select a discovered window to activate it."
-            return .discoveredWindows(records, statusMessage: statusMessage)
+            return records
         } catch {
             AppLogger.coordination.error(
                 "Overlay invocation snapshot failed on screen \(activeScreenName, privacy: .public): \(String(describing: error), privacy: .public)"
             )
-            return .discoveredWindows(
-                [],
-                statusMessage: "Discovery failed: \(String(describing: error))"
+
+            overlayViewModel.present(
+                windows: [],
+                queryText: overlayState.isVisible ? overlayState.queryText : "",
+                permissionState: .authorized
             )
+            return []
         }
     }
 }

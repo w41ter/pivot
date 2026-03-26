@@ -23,7 +23,7 @@ struct OverlayViewState: Equatable {
     var title: String {
         switch content {
         case .windowList:
-            return "Discovered Windows"
+            return "Window Search"
         case .permissionRequired:
             return "Accessibility Permission Required"
         }
@@ -37,12 +37,18 @@ struct OverlayViewState: Equatable {
         switch content {
         case .windowList:
             if isLoading {
-                return "Loading window results..."
+                return "Activating selected window..."
+            }
+
+            if queryText.isEmpty {
+                return results.isEmpty
+                    ? "No switchable windows are available in the current snapshot."
+                    : "Type to filter results, use arrows to move, Return to switch, and Escape to dismiss."
             }
 
             return results.isEmpty
                 ? "No switchable windows match the current query."
-                : "Select a discovered window to activate it."
+                : "Use arrows to move, Return to switch, and Escape to dismiss."
         case .permissionRequired:
             return permissionState.guidanceMessage
         }
@@ -56,7 +62,7 @@ struct OverlayViewState: Equatable {
         results: [],
         selectedIndex: nil,
         permissionState: .notDetermined,
-        errorMessage: "Idle. Waiting for permission, hotkey, and window services.",
+        errorMessage: "Idle. Waiting for the next overlay invocation.",
         isLoading: false
     )
 
@@ -78,7 +84,7 @@ struct OverlayViewState: Equatable {
         results: [],
         selectedIndex: nil,
         permissionState: .authorized,
-        errorMessage: "Overlay shell is active. Load a snapshot to inspect candidate windows.",
+        errorMessage: "Window search is ready.",
         isLoading: false
     )
 
