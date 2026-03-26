@@ -29,6 +29,7 @@
 		A0000000000000000000004B /* WindowMetadataResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000004C /* WindowMetadataResolver.swift */; };
 		A0000000000000000000004D /* AXWindowActivationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000004E /* AXWindowActivationService.swift */; };
 		A0000000000000000000004F /* ActivationResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000050 /* ActivationResult.swift */; };
+		A00000000000000000000051 /* QueryParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000052 /* QueryParser.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -56,6 +57,7 @@
 		A0000000000000000000004C /* WindowMetadataResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowMetadataResolver.swift; sourceTree = "<group>"; };
 		A0000000000000000000004E /* AXWindowActivationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AXWindowActivationService.swift; sourceTree = "<group>"; };
 		A00000000000000000000050 /* ActivationResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivationResult.swift; sourceTree = "<group>"; };
+		A00000000000000000000052 /* QueryParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QueryParser.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -129,6 +131,7 @@
 			isa = PBXGroup;
 			children = (
 				A00000000000000000000039 /* Models */,
+				A00000000000000000000053 /* Search */,
 			);
 			path = Domain;
 			sourceTree = "<group>";
@@ -198,6 +201,14 @@
 				A0000000000000000000002B /* ScenePhase+Logging.swift */,
 			);
 			path = Logging;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000053 /* Search */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000052 /* QueryParser.swift */,
+			);
+			path = Search;
 			sourceTree = "<group>";
 		};
 		A0000000000000000000003B /* Accessibility */ = {
@@ -318,6 +329,7 @@
 				A0000000000000000000004B /* WindowMetadataResolver.swift in Sources */,
 				A0000000000000000000004D /* AXWindowActivationService.swift in Sources */,
 				A0000000000000000000004F /* ActivationResult.swift in Sources */,
+				A00000000000000000000051 /* QueryParser.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
