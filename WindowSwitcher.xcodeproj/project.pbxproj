@@ -30,6 +30,7 @@
 		A0000000000000000000004D /* AXWindowActivationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000004E /* AXWindowActivationService.swift */; };
 		A0000000000000000000004F /* ActivationResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000050 /* ActivationResult.swift */; };
 		A00000000000000000000051 /* QueryParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000052 /* QueryParser.swift */; };
+		A00000000000000000000054 /* OverlayViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000055 /* OverlayViewModel.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -58,6 +59,7 @@
 		A0000000000000000000004E /* AXWindowActivationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AXWindowActivationService.swift; sourceTree = "<group>"; };
 		A00000000000000000000050 /* ActivationResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivationResult.swift; sourceTree = "<group>"; };
 		A00000000000000000000052 /* QueryParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QueryParser.swift; sourceTree = "<group>"; };
+		A00000000000000000000055 /* OverlayViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayViewModel.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -176,6 +178,7 @@
 			isa = PBXGroup;
 			children = (
 				A00000000000000000000025 /* OverlayViewState.swift */,
+				A00000000000000000000055 /* OverlayViewModel.swift */,
 				A00000000000000000000026 /* OverlayWindowController.swift */,
 			);
 			path = Overlay;
@@ -330,6 +333,7 @@
 				A0000000000000000000004D /* AXWindowActivationService.swift in Sources */,
 				A0000000000000000000004F /* ActivationResult.swift in Sources */,
 				A00000000000000000000051 /* QueryParser.swift in Sources */,
+				A00000000000000000000054 /* OverlayViewModel.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
