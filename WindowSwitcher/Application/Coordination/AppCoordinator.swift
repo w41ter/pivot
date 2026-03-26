@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 
 @MainActor
 protocol AppCoordinating: AnyObject {
@@ -6,6 +7,8 @@ protocol AppCoordinating: AnyObject {
     func toggleOverlay()
     func requestAccessibilityPermission()
     func refreshAccessibilityStatus()
+    func refreshDiscoveredWindows()
+    func activateWindow(_ window: WindowRecord)
 }
 
 @MainActor
@@ -18,6 +21,8 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
     private let hotkeyService: GlobalHotkeyListening
     private let screenService: ScreenProviding
     private let windowDiscoveryService: WindowDiscovering
+    private let metadataResolver: WindowMetadataResolving
+    private let windowActivationService: WindowActivating
     private var hasStarted = false
 
     init(
@@ -25,13 +30,17 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
         permissionService: PermissionChecking,
         hotkeyService: GlobalHotkeyListening,
         screenService: ScreenProviding,
-        windowDiscoveryService: WindowDiscovering
+        windowDiscoveryService: WindowDiscovering,
+        metadataResolver: WindowMetadataResolving,
+        windowActivationService: WindowActivating
     ) {
         self.overlayPresenter = overlayPresenter
         self.permissionService = permissionService
         self.hotkeyService = hotkeyService
         self.screenService = screenService
         self.windowDiscoveryService = windowDiscoveryService
+        self.metadataResolver = metadataResolver
+        self.windowActivationService = windowActivationService
     }
 
     func start() {
@@ -63,9 +72,11 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
             nextState = .hidden
             AppLogger.coordination.info("Overlay hidden from coordinator")
         } else {
-            nextState = nextOverlayStateForInvocation()
+            nextState = loadOverlayStateForInvocation()
             overlayPresenter.update(state: nextState)
-            captureDiscoverySnapshotIfPossible()
+            if nextState.isVisible {
+                NSApp.activate(ignoringOtherApps: true)
+            }
             AppLogger.coordination.info(
                 "Overlay shown from coordinator with accessibility status \(self.accessibilityStatus.displayName, privacy: .public)"
             )
@@ -79,7 +90,7 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
         refreshAccessibilityStatus()
 
         if overlayState.isVisible {
-            let nextState = nextOverlayStateForCurrentStatus()
+            let nextState = loadOverlayStateForCurrentStatus()
             overlayPresenter.update(state: nextState)
             overlayState = nextState
         }
@@ -100,11 +111,35 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
         AppLogger.coordination.info("Overlay state reset")
     }
 
-    private func nextOverlayStateForInvocation() -> OverlayViewState {
+    func refreshDiscoveredWindows() {
+        let nextState = loadOverlayStateForCurrentStatus()
+        overlayPresenter.update(state: nextState)
+        overlayState = nextState
+    }
+
+    func activateWindow(_ window: WindowRecord) {
+        do {
+            try windowActivationService.activate(window: window)
+            overlayPresenter.hide()
+            overlayState = .hidden
+        } catch {
+            let nextState = OverlayViewState.discoveredWindows(
+                overlayState.windows,
+                statusMessage: "Activation failed for \(window.appName): \(String(describing: error))"
+            )
+            overlayPresenter.update(state: nextState)
+            overlayState = nextState
+            AppLogger.coordination.error(
+                "Window activation failed for \(window.appName, privacy: .public) / \(window.title, privacy: .public): \(String(describing: error), privacy: .public)"
+            )
+        }
+    }
+
+    private func loadOverlayStateForInvocation() -> OverlayViewState {
         refreshAccessibilityStatus()
 
         if accessibilityStatus == .authorized {
-            return .placeholderVisible
+            return discoveredWindowState()
         }
 
         if accessibilityStatus == .notDetermined {
@@ -112,34 +147,41 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
             refreshAccessibilityStatus()
         }
 
-        return nextOverlayStateForCurrentStatus()
+        return loadOverlayStateForCurrentStatus()
     }
 
-    private func nextOverlayStateForCurrentStatus() -> OverlayViewState {
+    private func loadOverlayStateForCurrentStatus() -> OverlayViewState {
         switch accessibilityStatus {
         case .authorized:
-            .placeholderVisible
+            discoveredWindowState()
         case .denied, .notDetermined:
             .permissionRequired(status: accessibilityStatus)
         }
     }
 
-    private func captureDiscoverySnapshotIfPossible() {
-        guard accessibilityStatus == .authorized else { return }
-
+    private func discoveredWindowState() -> OverlayViewState {
         let activeScreenName = screenService.currentActiveScreen()?.name ?? "unknown"
 
         do {
             let windows = try windowDiscoveryService.snapshotWindows()
+            let records = metadataResolver.resolve(windows)
             AppLogger.coordination.info(
                 """
                 Overlay invocation snapshot captured on screen \(activeScreenName, privacy: .public) \
-                with \(windows.count, privacy: .public) candidate windows
+                with \(records.count, privacy: .public) candidate windows
                 """
             )
+            let statusMessage = records.isEmpty
+                ? "No switchable windows were discovered on this snapshot."
+                : "Select a discovered window to activate it."
+            return .discoveredWindows(records, statusMessage: statusMessage)
         } catch {
             AppLogger.coordination.error(
                 "Overlay invocation snapshot failed on screen \(activeScreenName, privacy: .public): \(String(describing: error), privacy: .public)"
+            )
+            return .discoveredWindows(
+                [],
+                statusMessage: "Discovery failed: \(String(describing: error))"
             )
         }
     }

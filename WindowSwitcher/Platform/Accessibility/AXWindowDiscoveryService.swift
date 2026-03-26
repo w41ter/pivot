@@ -94,6 +94,7 @@ final class AXWindowDiscoveryService: WindowDiscovering {
         return DiscoveredWindow(
             axWindowID: windowID,
             pid: pid,
+            windowIndex: index,
             appName: appName,
             bundleID: bundleID,
             title: normalizedTitle(title),

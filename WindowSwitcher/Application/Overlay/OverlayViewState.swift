@@ -2,7 +2,7 @@ import Foundation
 
 struct OverlayViewState: Equatable {
     enum Content: Equatable {
-        case placeholder
+        case windowList
         case permissionRequired
     }
 
@@ -11,21 +11,35 @@ struct OverlayViewState: Equatable {
     let accessibilityStatus: AccessibilityStatus
     let title: String
     let statusMessage: String
+    let windows: [WindowRecord]
 
     static let hidden = OverlayViewState(
         isVisible: false,
-        content: .placeholder,
+        content: .windowList,
         accessibilityStatus: .notDetermined,
         title: "Overlay Hidden",
-        statusMessage: "Idle. Waiting for permission, hotkey, and window services."
+        statusMessage: "Idle. Waiting for permission, hotkey, and window services.",
+        windows: []
     )
+
+    static func discoveredWindows(_ windows: [WindowRecord], statusMessage: String) -> OverlayViewState {
+        OverlayViewState(
+            isVisible: true,
+            content: .windowList,
+            accessibilityStatus: .authorized,
+            title: "Discovered Windows",
+            statusMessage: statusMessage,
+            windows: windows
+        )
+    }
 
     static let placeholderVisible = OverlayViewState(
         isVisible: true,
-        content: .placeholder,
+        content: .windowList,
         accessibilityStatus: .authorized,
-        title: "Visible placeholder overlay",
-        statusMessage: "Overlay shell is active. Search and discovery wiring will arrive in Milestone 1."
+        title: "Discovered Windows",
+        statusMessage: "Overlay shell is active. Load a snapshot to inspect candidate windows.",
+        windows: []
     )
 
     static func permissionRequired(status: AccessibilityStatus) -> OverlayViewState {
@@ -34,7 +48,8 @@ struct OverlayViewState: Equatable {
             content: .permissionRequired,
             accessibilityStatus: status,
             title: "Accessibility Permission Required",
-            statusMessage: status.guidanceMessage
+            statusMessage: status.guidanceMessage,
+            windows: []
         )
     }
 }

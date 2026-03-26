@@ -8,7 +8,7 @@ struct RootView: View {
             Text("Window Switcher")
                 .font(.largeTitle.weight(.semibold))
 
-            Text("Milestone 1 foundation is in place. The app target, coordinator boundary, overlay shell, and baseline logging are wired for the next system services.")
+            Text("Milestone 1 foundation now includes discovery, metadata normalization, and direct activation of discovered windows.")
                 .foregroundStyle(.secondary)
 
             Text("Global shortcut: `Option+Space`")
@@ -33,7 +33,9 @@ struct RootView: View {
 
             PlaceholderOverlayView(
                 state: appCoordinator.overlayState,
-                onRequestAccessibilityPermission: appCoordinator.requestAccessibilityPermission
+                onRequestAccessibilityPermission: appCoordinator.requestAccessibilityPermission,
+                onRefreshSnapshot: appCoordinator.refreshDiscoveredWindows,
+                onActivateWindow: appCoordinator.activateWindow
             )
 
             HStack(spacing: 12) {
@@ -44,6 +46,11 @@ struct RootView: View {
 
                 Button("Refresh Permission") {
                     appCoordinator.refreshAccessibilityStatus()
+                }
+                .buttonStyle(.bordered)
+
+                Button("Refresh Windows") {
+                    appCoordinator.refreshDiscoveredWindows()
                 }
                 .buttonStyle(.bordered)
 

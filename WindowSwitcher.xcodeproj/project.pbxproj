@@ -26,6 +26,8 @@
 		A00000000000000000000044 /* DiscoveredWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000045 /* DiscoveredWindow.swift */; };
 		A00000000000000000000046 /* ScreenService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000047 /* ScreenService.swift */; };
 		A00000000000000000000048 /* AXWindowDiscoveryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000049 /* AXWindowDiscoveryService.swift */; };
+		A0000000000000000000004B /* WindowMetadataResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000004C /* WindowMetadataResolver.swift */; };
+		A0000000000000000000004D /* AXWindowActivationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000004E /* AXWindowActivationService.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -50,6 +52,8 @@
 		A00000000000000000000045 /* DiscoveredWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoveredWindow.swift; sourceTree = "<group>"; };
 		A00000000000000000000047 /* ScreenService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenService.swift; sourceTree = "<group>"; };
 		A00000000000000000000049 /* AXWindowDiscoveryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AXWindowDiscoveryService.swift; sourceTree = "<group>"; };
+		A0000000000000000000004C /* WindowMetadataResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowMetadataResolver.swift; sourceTree = "<group>"; };
+		A0000000000000000000004E /* AXWindowActivationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AXWindowActivationService.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -158,6 +162,7 @@
 			isa = PBXGroup;
 			children = (
 				A00000000000000000000024 /* AppCoordinator.swift */,
+				A0000000000000000000004C /* WindowMetadataResolver.swift */,
 			);
 			path = Coordination;
 			sourceTree = "<group>";
@@ -198,6 +203,7 @@
 				A0000000000000000000002E /* AccessibilityStatus.swift */,
 				A0000000000000000000002F /* AccessibilityPermissionService.swift */,
 				A00000000000000000000049 /* AXWindowDiscoveryService.swift */,
+				A0000000000000000000004E /* AXWindowActivationService.swift */,
 			);
 			path = Accessibility;
 			sourceTree = "<group>";
@@ -306,6 +312,8 @@
 				A00000000000000000000044 /* DiscoveredWindow.swift in Sources */,
 				A00000000000000000000046 /* ScreenService.swift in Sources */,
 				A00000000000000000000048 /* AXWindowDiscoveryService.swift in Sources */,
+				A0000000000000000000004B /* WindowMetadataResolver.swift in Sources */,
+				A0000000000000000000004D /* AXWindowActivationService.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

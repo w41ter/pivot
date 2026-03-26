@@ -11,12 +11,16 @@ struct WindowSwitcherApp: App {
         let hotkeyService = GlobalHotkeyService()
         let screenService = ScreenService()
         let windowDiscoveryService = AXWindowDiscoveryService()
+        let metadataResolver = WindowMetadataResolver(screenService: screenService)
+        let windowActivationService = AXWindowActivationService()
         let coordinator = AppCoordinator(
             overlayPresenter: overlayWindowController,
             permissionService: permissionService,
             hotkeyService: hotkeyService,
             screenService: screenService,
-            windowDiscoveryService: windowDiscoveryService
+            windowDiscoveryService: windowDiscoveryService,
+            metadataResolver: metadataResolver,
+            windowActivationService: windowActivationService
         )
         _appCoordinator = StateObject(wrappedValue: coordinator)
 
