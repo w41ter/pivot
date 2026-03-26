@@ -1,39 +1,65 @@
 import CoreGraphics
 import Foundation
 
-struct WindowRecord: Identifiable, Equatable {
-    let id: UUID
+struct WindowID: RawRepresentable, Hashable, Codable, Sendable {
+    let rawValue: String
+
+    init(rawValue: String) {
+        self.rawValue = rawValue
+    }
+}
+
+struct WindowPlatformReference: Hashable {
+    let axWindowID: String
     let pid: pid_t
     let windowIndex: Int
-    let bundleID: String?
+}
+
+struct WindowRecord: Identifiable, Equatable, Hashable {
+    let id: WindowID
+    let platformRef: WindowPlatformReference
+    let pid: pid_t
     let appName: String
+    let bundleID: String?
     let title: String
-    let frame: CGRect?
-    let screenName: String
     let isMinimized: Bool
-    let workingDirectory: String?
+    let frame: CGRect?
+    let screen: ScreenDescriptor?
+    let workingDir: String?
 
     init(
-        id: UUID = UUID(),
+        id: WindowID? = nil,
+        platformRef: WindowPlatformReference,
         pid: pid_t,
-        windowIndex: Int,
-        bundleID: String?,
         appName: String,
+        bundleID: String?,
         title: String,
-        frame: CGRect?,
-        screenName: String,
         isMinimized: Bool,
-        workingDirectory: String? = nil
+        frame: CGRect?,
+        screen: ScreenDescriptor?,
+        workingDir: String? = nil
     ) {
-        self.id = id
+        self.id = id ?? WindowID(rawValue: platformRef.axWindowID)
+        self.platformRef = platformRef
         self.pid = pid
-        self.windowIndex = windowIndex
-        self.bundleID = bundleID
         self.appName = appName
+        self.bundleID = bundleID
         self.title = title
-        self.frame = frame
-        self.screenName = screenName
         self.isMinimized = isMinimized
-        self.workingDirectory = workingDirectory
+        self.frame = frame
+        self.screen = screen
+        self.workingDir = workingDir
     }
+
+    var windowIndex: Int { platformRef.windowIndex }
+
+    var screenName: String {
+        guard let screen else {
+            return "Unknown Display"
+        }
+
+        return "\(screen.name) (Display \(screen.index))"
+    }
+
+    var workingDirectory: String? { workingDir }
 }

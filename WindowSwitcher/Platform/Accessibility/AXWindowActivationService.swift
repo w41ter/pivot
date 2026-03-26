@@ -63,8 +63,8 @@ final class AXWindowActivationService: WindowActivating {
             return nil
         }
 
-        if window.windowIndex < windowElements.count {
-            let indexedWindow = windowElements[window.windowIndex]
+        if window.platformRef.windowIndex < windowElements.count {
+            let indexedWindow = windowElements[window.platformRef.windowIndex]
             if matches(window, element: indexedWindow) {
                 return indexedWindow
             }

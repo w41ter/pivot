@@ -1,19 +1,28 @@
 import Foundation
 
+enum QueryCommand: String, Equatable {
+    case win = "/win"
+}
+
 struct WindowQuery: Equatable {
-    var rawValue: String
-    var command: String
-    var terms: [String]
-    var appName: String?
-    var title: String?
-    var screen: String?
+    let command: QueryCommand
+    let terms: [String]
+    let app: String?
+    let title: String?
+    let screen: String?
+    let isValid: Bool
+    let raw: String
 
     static let empty = WindowQuery(
-        rawValue: "",
-        command: "/win",
+        command: .win,
         terms: [],
-        appName: nil,
+        app: nil,
         title: nil,
-        screen: nil
+        screen: nil,
+        isValid: true,
+        raw: ""
     )
+
+    var rawValue: String { raw }
+    var appName: String? { app }
 }

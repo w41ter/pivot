@@ -14,17 +14,20 @@ final class WindowMetadataResolver: WindowMetadataResolving {
     func resolve(_ windows: [DiscoveredWindow]) -> [WindowRecord] {
         windows.map { window in
             let screenDescriptor = screenService.screen(for: window.frame)
-            let screenName = screenDescriptor.map { "\($0.name) (Display \($0.index))" } ?? "Unknown Display"
 
             return WindowRecord(
+                platformRef: WindowPlatformReference(
+                    axWindowID: window.axWindowID,
+                    pid: window.pid,
+                    windowIndex: window.windowIndex
+                ),
                 pid: window.pid,
-                windowIndex: window.windowIndex,
-                bundleID: window.bundleID,
                 appName: normalizedAppName(window.appName),
+                bundleID: window.bundleID,
                 title: normalizedTitle(window.title),
+                isMinimized: window.isMinimized,
                 frame: window.frame,
-                screenName: screenName,
-                isMinimized: window.isMinimized
+                screen: screenDescriptor
             )
         }
     }
