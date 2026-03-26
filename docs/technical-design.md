@@ -2,879 +2,767 @@
 
 ## 1. Purpose
 
-This document describes the engineering design for the macOS window switcher MVP.
+This document describes the target engineering design for the current product definition in `docs/product.md`.
 
 It exists to:
 
-- translate product behavior into implementable system structure
-- define module boundaries and ownership
-- define key interfaces and data models
-- document execution flow and failure handling
+- translate product behavior into concrete runtime structure
+- identify architecture changes required from the current MVP implementation
+- define module boundaries and state ownership
+- describe delivery risks and implementation sequencing
 
-This document is intentionally separate from `docs/product.md`.
+This document focuses on engineering decisions. User-facing behavior belongs in `docs/product.md`.
 
-## 2. Design Goals
+## 2. Current State Assessment
+
+The current codebase already contains useful MVP foundations:
+
+- Accessibility permission service
+- global hotkey registration
+- window discovery and activation services
+- search parsing, filtering, and scoring
+- an overlay view model
+- a placeholder settings scene
+
+The current architecture is not yet aligned with the revised product shape.
+
+Current mismatches:
+
+- the app still launches into a primary debug-style window through `RootView`
+- the launcher UI is still a large placeholder overlay, not a compact summon-on-demand launcher
+- the interaction model assumes only window results, not command suggestions
+- settings are mostly placeholder text and not a first-class configuration surface
+- hotkey configuration is not persistent or observable as product state
+- menu bar presence and status signaling are not designed as primary surfaces
+- the search stack has no pinyin-aware matching layer
+
+Conclusion:
+
+- the current architecture should be evolved, not replaced wholesale
+- platform services and most domain search primitives can be retained
+- application coordination, launcher UI state, settings persistence, and command handling need explicit redesign
+
+## 3. Design Goals
 
 The technical design should optimize for:
 
-- correct window activation over broad feature scope
-- clean separation between search, UI, and system integration
-- debuggable behavior under macOS Accessibility constraints
-- incremental delivery from core system capability to polished search UX
+- background-first app behavior
+- clear separation between launcher state, settings state, and platform state
+- deterministic keyboard interaction
+- debuggable permission and hotkey failures
+- incremental delivery from current MVP code to the new product form
 
-## 3. System Overview
+## 4. Required Architecture Adjustments
 
-The MVP system is a single macOS app composed of four layers:
+The following adjustments are required relative to the current codebase.
+
+## 4.1 App Shell Adjustment
+
+Required change:
+
+- move from "main debug window plus optional overlay" to "background app with menu bar item, settings window, and optional debug window"
+
+Implications:
+
+- `WindowSwitcherApp` must stop presenting the debug UI as the default app experience
+- the debug window should be gated behind launch configuration or a developer-only scene
+- app startup must initialize services without depending on a visible root window
+
+## 4.2 Coordination Adjustment
+
+Required change:
+
+- split current single `AppCoordinator` responsibilities into clearer session and surface coordination roles
+
+Reason:
+
+- the same coordinator currently owns app startup, overlay lifecycle, permission refresh, discovery refresh, and activation
+- the revised product needs additional state transitions for menu bar, settings, command routing, and launcher availability
+
+## 4.3 Launcher State Model Adjustment
+
+Required change:
+
+- replace the current "query + window results + permission state" overlay model with a richer launcher session model
+
+New requirements include:
+
+- command suggestion mode triggered by `/`
+- command completion via `Tab`
+- dedicated unavailable state when Accessibility permission is missing
+- no-result state distinct from unavailable state
+- compact dropdown behavior shared by command items and window items
+
+## 4.4 Settings And Persistence Adjustment
+
+Required change:
+
+- add persisted user settings for shortcut configuration and developer-mode flags
+
+Reason:
+
+- the current settings scene is static
+- the launcher hotkey must be editable and survive restarts
+- settings must surface real-time hotkey registration health
+
+## 4.5 Search Pipeline Adjustment
+
+Required change:
+
+- extend query interpretation and search indexing to support command discovery and pinyin-aware matching
+
+Reason:
+
+- the current `QueryParser` only models `/win`
+- the product now supports `/settings` and plain-input search
+- pinyin full-spell and initial-letter matching must influence ranking
+
+## 4.6 Status Reporting Adjustment
+
+Required change:
+
+- expose app status as a first-class observable model shared by launcher, settings, and menu bar
+
+Minimum statuses:
+
+- ready
+- accessibility permission missing
+- hotkey registration unavailable or failed
+
+## 5. Target System Overview
+
+The target system remains a single macOS app, but its runtime surfaces become:
+
+```text
+Menu Bar Surface
+Launcher Surface
+Settings Surface
+Optional Debug Surface
+```
+
+Internally the app should be organized into five layers:
 
 ```text
 UI Layer
 Application Layer
 Domain Layer
 Platform Layer
+Persistence Layer
 ```
 
-### 3.1 UI Layer
+### 5.1 UI Layer
 
 Responsible for:
 
-- overlay presentation
-- text input
-- result list rendering
-- keyboard navigation
-- user feedback
+- compact launcher rendering
+- dropdown list rendering
+- settings window rendering
+- menu bar menu rendering
+- optional debug window rendering
 
-### 3.2 Application Layer
+### 5.2 Application Layer
 
-Responsible for orchestration:
+Responsible for:
 
-- reacting to hotkey invocation
-- loading window snapshots
-- parsing search queries
-- running searches
-- dispatching activation requests
+- startup orchestration
+- launcher session lifecycle
+- command routing
+- settings presentation
+- coordination between menu bar, hotkey state, permission state, and launcher state
 
-### 3.3 Domain Layer
+### 5.3 Domain Layer
 
-Responsible for stable business logic:
+Responsible for:
 
-- query model
-- window model
-- ranking model
-- activation outcome model
-- history model
+- query interpretation
+- command suggestion modeling
+- window search and ranking
+- pinyin match scoring
+- launcher selection semantics
 
-### 3.4 Platform Layer
+### 5.4 Platform Layer
 
-Responsible for macOS-specific integration:
+Responsible for:
 
 - global hotkey registration
-- Accessibility permission checks
-- window enumeration
-- window focus and raise operations
-- screen discovery
-- persistence
+- Accessibility permission checks and request flow
+- window discovery
+- window activation
+- screen resolution
+- menu bar integration
 
-## 4. Runtime Flow
+### 5.5 Persistence Layer
 
-### 4.1 Open Overlay
+Responsible for:
+
+- settings storage
+- usage history storage
+- lightweight developer preferences
+
+## 6. Proposed Runtime Architecture
+
+## 6.1 Core Coordinators
+
+The app should move to the following coordinator structure.
+
+### 6.1.1 AppSessionCoordinator
+
+Top-level runtime owner.
+
+Responsibilities:
+
+- boot services
+- load persisted settings
+- start hotkey registration
+- expose shared app status
+- wire menu bar, launcher, settings, and debug surfaces
+
+### 6.1.2 LauncherCoordinator
+
+Owns launcher lifecycle.
+
+Responsibilities:
+
+- wake app on hotkey
+- show and dismiss launcher
+- load or refresh current window snapshot
+- route launcher commands
+- coordinate launcher confirmation actions
+
+### 6.1.3 SettingsCoordinator
+
+Owns settings state.
+
+Responsibilities:
+
+- expose editable hotkey settings
+- expose Accessibility status
+- expose hotkey registration health
+- trigger permission request flow
+- surface developer-only settings when debug mode is enabled
+
+### 6.1.4 StatusCoordinator
+
+Owns derived shared status.
+
+Responsibilities:
+
+- combine permission state and hotkey state
+- provide status model to menu bar, launcher, and settings
+
+## 6.2 Surface Controllers
+
+### 6.2.1 LauncherWindowController
+
+Replacement for the current placeholder overlay presentation path.
+
+Responsibilities:
+
+- show compact launcher panel on active screen
+- keep the input focused
+- dismiss on `Esc` or successful completion
+- constrain dropdown height and placement
+
+### 6.2.2 MenuBarController
+
+Responsibilities:
+
+- create the status bar item
+- update icon/tooltip/menu based on shared app status
+- open settings
+- expose developer utilities when appropriate
+
+### 6.2.3 DebugWindowController
+
+Responsibilities:
+
+- host the existing larger debug-oriented UI
+- stay disabled by default
+- reflect live state for diagnostics
+
+## 7. Launcher State Design
+
+## 7.1 Launcher Session Model
+
+The current `OverlayViewState` is too narrow for the revised product.
+
+It should evolve into a session state that can represent:
+
+- hidden
+- loading
+- permission unavailable
+- command suggestions
+- window results
+- inline error or status messaging
+
+Suggested shape:
+
+```swift
+struct LauncherState: Equatable {
+    let isVisible: Bool
+    let inputText: String
+    let mode: LauncherMode
+    let items: [LauncherListItem]
+    let selectedIndex: Int?
+    let appStatus: AppStatus
+    let message: LauncherMessage?
+    let isLoading: Bool
+}
+
+enum LauncherMode: Equatable {
+    case hidden
+    case unavailable
+    case commandSuggestions
+    case windowResults
+}
+
+enum LauncherListItem: Equatable, Identifiable {
+    case command(CommandSuggestion)
+    case window(WindowSearchResult)
+}
+```
+
+## 7.2 Launcher Input Interpretation
+
+Input rules:
+
+- empty input defaults to window search
+- plain input searches windows
+- `/` enters command discovery mode
+- partial commands such as `/w` filter command suggestions
+- completed `/win ` returns to window-search mode using the remaining input
+- `/settings` is an action command, not a search command
+
+## 7.3 Keyboard Rules
+
+The launcher state machine must support:
+
+- `Up` and `Down` selection movement
+- `Esc` dismissal
+- `Enter` confirm highlighted item
+- `Tab` command completion when in command composition context
+- `Tab` result navigation when in result navigation context
+
+Key requirement:
+
+- `Tab` must never activate a window directly
+
+## 8. Command Design
+
+## 8.1 Supported Commands
+
+Current command set:
+
+- `/win`
+- `/settings`
+
+## 8.2 Command Suggestion Model
+
+Suggested shape:
+
+```swift
+struct CommandSuggestion: Equatable, Identifiable {
+    let id: String
+    let command: String
+    let summary: String
+    let action: LauncherCommandAction
+}
+
+enum LauncherCommandAction: Equatable {
+    case completeInput(replacement: String)
+    case openSettings
+}
+```
+
+`/win` should usually complete the input to `/win `.
+
+`/settings` may either complete or trigger open immediately, but the implementation should preserve one stable behavior. Current product preference is:
+
+- `Tab` completes
+- `Enter` executes
+
+## 9. Search And Matching Design
+
+## 9.1 Query Parsing
+
+The parser should support:
+
+- bare input as default window search
+- explicit `/win`
+- explicit `/settings`
+- stable rejection of unknown commands
+
+Suggested command model:
+
+```swift
+enum QueryCommand: Equatable {
+    case win
+    case settings
+    case unknown(String)
+}
+```
+
+Unknown commands should not be treated as window terms silently when the input begins with `/`.
+
+## 9.2 Searchable Text Index
+
+Window records should gain normalized search fields rather than recomputing every comparison ad hoc.
+
+Suggested addition:
+
+```swift
+struct WindowSearchIndex: Hashable {
+    let appName: String
+    let title: String
+    let screenName: String
+    let workingDir: String?
+    let pinyinTokens: [String]
+    let pinyinInitials: [String]
+}
+```
+
+The index can be built during metadata resolution or in a dedicated search-index builder.
+
+## 9.3 Pinyin Matching
+
+Required support:
+
+- Hanzi exact and substring matching
+- full pinyin matching
+- pinyin initial-letter matching
+
+Scoring guidance:
+
+- direct Hanzi match should rank above transliterated match
+- full pinyin match should rank above initials-only match
+- initials-only match should still be eligible, but weaker
+
+Implementation guidance:
+
+- keep pinyin conversion isolated behind a protocol
+- avoid tying the search engine directly to a specific conversion library
+
+Suggested protocol:
+
+```swift
+protocol TextPhoneticEncoding {
+    func makeIndexTokens(for text: String) -> PhoneticIndex
+}
+
+struct PhoneticIndex: Equatable {
+    let fullTokens: [String]
+    let initials: [String]
+}
+```
+
+## 10. Settings And Status Design
+
+## 10.1 Settings Model
+
+Suggested shape:
+
+```swift
+struct UserSettings: Codable, Equatable {
+    var launcherHotkey: HotkeyDescriptor
+    var showDebugWindowOnLaunch: Bool
+}
+```
+
+## 10.2 Hotkey Registration State
+
+The hotkey subsystem should expose more than a static configured value.
+
+Suggested state:
+
+```swift
+enum HotkeyRegistrationStatus: Equatable {
+    case registered(HotkeyDescriptor)
+    case unavailable(HotkeyDescriptor, reason: String)
+}
+```
+
+This state should flow into:
+
+- settings UI
+- menu bar status
+- startup diagnostics
+
+## 10.3 Shared App Status
+
+Suggested shape:
+
+```swift
+enum AppStatus: Equatable {
+    case ready
+    case accessibilityPermissionMissing
+    case hotkeyUnavailable(reason: String)
+}
+```
+
+## 11. Permission Design
+
+Accessibility remains the only required permission in the current product phase.
+
+Launcher behavior when permission is missing:
+
+- do not show ordinary window results
+- show an unavailable state with guidance
+- still allow settings access
+
+Settings behavior:
+
+- show current Accessibility status
+- show `Request Permission`
+- allow user to re-check status after system interaction
+
+## 12. Persistence Design
+
+Two persisted stores are required.
+
+## 12.1 Settings Store
+
+Stores:
+
+- configured hotkey
+- debug visibility preference
+
+Recommendation:
+
+- JSON or `UserDefaults` is acceptable for initial delivery
+- keep the store abstracted behind a protocol so migration remains easy
+
+## 12.2 Usage History Store
+
+The existing history concept remains valid.
+
+Additional note:
+
+- history should remain separate from settings storage
+
+## 13. Proposed Code Organization
+
+The current `WindowSwitcher/` directory structure can be preserved with additions and some responsibility shifts.
+
+Suggested structure:
 
 ```text
-Global hotkey
--> AppCoordinator.toggleOverlay()
--> Permission check
--> Load window snapshot
--> Enrich metadata
--> Build initial ranked list
--> Present overlay on active screen
-```
-
-### 4.2 Update Query
-
-```text
-User types
--> OverlayViewModel updates raw query
--> QueryParser parses raw query
--> SearchUseCase filters current snapshot
--> Ranked results returned
--> Overlay UI refreshes list
-```
-
-### 4.3 Activate Window
-
-```text
-User presses Enter
--> OverlayViewModel resolves highlighted result
--> ActivateWindowUseCase executes
--> Verify target still exists
--> Restore if minimized
--> Activate app
--> Raise target window
--> Verify focus outcome
--> Record success in usage history
--> Dismiss overlay
-```
-
-## 5. Module Breakdown
-
-The codebase should be organized around the following primary modules.
-
-## 5.1 AppCoordinator
-
-Responsibility:
-
-- top-level application orchestration
-- wiring services together
-- responding to hotkey events
-- deciding whether to show permission guidance or search overlay
-
-It should not contain:
-
-- query parsing logic
-- ranking logic
-- direct Accessibility code
-
-Suggested interface:
-
-```swift
-protocol AppCoordinating: AnyObject {
-    func start()
-    func toggleOverlay()
-}
-```
-
-## 5.2 OverlayWindowController
-
-Responsibility:
-
-- manage the floating panel lifecycle
-- position the overlay on the active screen
-- host the SwiftUI content
-- forward presentation and dismissal events
-
-Suggested interface:
-
-```swift
-protocol OverlayPresenting: AnyObject {
-    func show()
-    func hide()
-    func update(state: OverlayViewState)
-}
-```
-
-## 5.3 OverlayViewModel
-
-Responsibility:
-
-- own overlay interaction state
-- manage raw query text
-- manage selected result index
-- invoke search and activation use cases
-- expose view-ready state to SwiftUI
-
-Suggested interface:
-
-```swift
-@MainActor
-protocol OverlayViewModeling: ObservableObject {
-    var state: OverlayViewState { get }
-    func onAppear()
-    func onQueryChanged(_ text: String)
-    func moveSelectionUp()
-    func moveSelectionDown()
-    func confirmSelection() async
-    func dismiss()
-}
-```
-
-## 5.4 QueryParser
-
-Responsibility:
-
-- parse raw user input into a stable internal query representation
-- reject or normalize unsupported syntax
-
-Rules:
-
-- only `/win` is valid in MVP
-- tokens not in `key:value` form become free-text terms
-- unknown keys should be treated as invalid filters or plain terms based on the chosen parser strategy; pick one rule and keep it stable
-
-Suggested interface:
-
-```swift
-protocol QueryParsing {
-    func parse(_ raw: String) -> WindowQuery
-}
-```
-
-## 5.5 SearchUseCase
-
-Responsibility:
-
-- combine query parsing result, window snapshot, and usage history
-- return ranked result items for display
-
-Suggested interface:
-
-```swift
-protocol SearchUsing {
-    func search(query: WindowQuery, in windows: [WindowRecord]) -> [WindowSearchResult]
-}
-```
-
-## 5.6 SearchEngine
-
-Responsibility:
-
-- filter candidate windows
-- compute ranking scores
-- generate search result models
-
-This module should remain pure and deterministic.
-
-Suggested interface:
-
-```swift
-protocol WindowSearching {
-    func evaluate(query: WindowQuery, windows: [WindowRecord], history: UsageHistory) -> [WindowSearchResult]
-}
-```
-
-## 5.7 WindowDiscoveryService
-
-Responsibility:
-
-- enumerate running applications
-- enumerate candidate windows through Accessibility APIs
-- return raw window records for search
-
-Important constraints:
-
-- include standard windows
-- include minimized windows
-- exclude clearly non-switchable UI elements where possible
-
-Suggested interface:
-
-```swift
-protocol WindowDiscovering {
-    func snapshotWindows() throws -> [DiscoveredWindow]
-}
-```
-
-## 5.8 WindowMetadataResolver
-
-Responsibility:
-
-- convert raw discovered windows into normalized domain records
-- derive screen membership
-- normalize missing titles
-- optionally enrich metadata like working directory
-
-Suggested interface:
-
-```swift
-protocol WindowMetadataResolving {
-    func resolve(_ windows: [DiscoveredWindow]) -> [WindowRecord]
-}
-```
-
-## 5.9 ActivateWindowUseCase
-
-Responsibility:
-
-- execute the user-visible activation contract
-- coordinate verification, restoration, raise, and history update
-
-Suggested interface:
-
-```swift
-protocol WindowActivatingUseCase {
-    func activate(_ window: WindowRecord) async -> ActivationResult
-}
-```
-
-## 5.10 WindowActivationService
-
-Responsibility:
-
-- perform macOS-specific activation operations
-- unminimize windows when needed
-- activate owning app
-- raise the target window
-- verify focus result
-
-Suggested interface:
-
-```swift
-protocol WindowActivating {
-    func activate(_ target: WindowTarget) async -> ActivationResult
-}
-```
-
-## 5.11 PermissionService
-
-Responsibility:
-
-- check Accessibility authorization state
-- trigger the system prompt when needed
-
-Suggested interface:
-
-```swift
-protocol PermissionChecking {
-    func accessibilityStatus() -> AccessibilityStatus
-    func requestAccessibilityPermission()
-}
-```
-
-## 5.12 UsageHistoryStore
-
-Responsibility:
-
-- persist activation history
-- expose history signals to ranking
-
-Suggested interface:
-
-```swift
-protocol UsageHistoryStoring {
-    func load() -> UsageHistory
-    func recordActivation(windowID: WindowID, queryFingerprint: String, at date: Date)
-}
-```
-
-## 5.13 ScreenService
-
-Responsibility:
-
-- identify active screen for overlay placement
-- resolve a window frame to a screen
-
-Suggested interface:
-
-```swift
-protocol ScreenProviding {
-    func currentActiveScreen() -> ScreenDescriptor?
-    func screen(for frame: CGRect?) -> ScreenDescriptor?
-    func allScreens() -> [ScreenDescriptor]
-}
-```
-
-## 6. Proposed Directory Structure
-
-```text
-Sources/
+WindowSwitcher/
   App/
-  UI/
-  Application/
-  Domain/
-  Platform/
-  Persistence/
-  Support/
-```
-
-Suggested sub-structure:
-
-```text
-Sources/
-  App/
-    AppCoordinator.swift
     WindowSwitcherApp.swift
-
-  UI/
-    Overlay/
-      OverlayPanelController.swift
-      OverlayView.swift
-      OverlayViewModel.swift
-      ResultRowView.swift
+    AppSessionCoordinator.swift
+    SettingsView.swift
 
   Application/
+    Coordination/
+      AppSessionCoordinator.swift
+      LauncherCoordinator.swift
+      SettingsCoordinator.swift
+      StatusCoordinator.swift
+      WindowMetadataResolver.swift
+    Launcher/
+      LauncherViewModel.swift
+      LauncherState.swift
+      LauncherCommandRouter.swift
+      LauncherItemBuilder.swift
     Search/
       SearchUseCase.swift
-    Activation/
-      ActivateWindowUseCase.swift
+      CommandSuggestionProvider.swift
+    Settings/
+      SettingsViewModel.swift
 
   Domain/
     Models/
       WindowRecord.swift
       WindowQuery.swift
       WindowSearchResult.swift
-      ActivationResult.swift
-      UsageHistory.swift
+      CommandSuggestion.swift
+      UserSettings.swift
+      AppStatus.swift
+      HotkeyRegistrationStatus.swift
     Search/
       SearchEngine.swift
       SearchScorer.swift
       QueryParser.swift
+      PinyinSearchEncoder.swift
 
   Platform/
     Accessibility/
+      AccessibilityPermissionService.swift
       AXWindowDiscoveryService.swift
       AXWindowActivationService.swift
-      AccessibilityPermissionService.swift
     Hotkey/
       GlobalHotkeyService.swift
+    MenuBar/
+      MenuBarController.swift
     Screens/
       ScreenService.swift
+    Persistence/
+      SettingsStore.swift
+      UsageHistoryStore.swift
 
-  Persistence/
-    UsageHistoryStore.swift
-
-  Support/
-    Logging.swift
+  UI/
+    Launcher/
+      LauncherView.swift
+      LauncherDropdownView.swift
+      LauncherRowView.swift
+    Settings/
+      SettingsView.swift
+    Debug/
+      RootDebugView.swift
 ```
 
-## 7. Core Data Models
-
-## 7.1 WindowQuery
-
-```swift
-struct WindowQuery: Equatable {
-    let command: QueryCommand
-    let terms: [String]
-    let app: String?
-    let title: String?
-    let screen: String?
-    let isValid: Bool
-    let raw: String
-}
-
-enum QueryCommand: Equatable {
-    case win
-}
-```
-
-Notes:
-
-- `isValid` supports graceful UI handling for malformed input
-- `raw` supports logging and query fingerprinting
-
-## 7.2 DiscoveredWindow
-
-This is the raw platform-facing model returned by the Accessibility discovery layer.
-
-```swift
-struct DiscoveredWindow: Hashable {
-    let axWindowID: String
-    let pid: pid_t
-    let appName: String
-    let bundleID: String?
-    let title: String?
-    let frame: CGRect?
-    let isMinimized: Bool
-}
-```
-
-## 7.3 WindowRecord
-
-This is the normalized search and activation model used by the rest of the app.
-
-```swift
-struct WindowRecord: Identifiable, Hashable {
-    let id: WindowID
-    let platformRef: WindowPlatformReference
-    let pid: pid_t
-    let appName: String
-    let bundleID: String?
-    let title: String
-    let isMinimized: Bool
-    let frame: CGRect?
-    let screen: ScreenDescriptor?
-    let workingDir: String?
-}
-```
-
-## 7.4 WindowPlatformReference
-
-```swift
-struct WindowPlatformReference: Hashable {
-    let axWindowID: String
-    let pid: pid_t
-}
-```
-
-This keeps the platform identity separate from the normalized record.
-
-## 7.5 ScreenDescriptor
-
-```swift
-struct ScreenDescriptor: Hashable {
-    let id: String
-    let index: Int
-    let name: String
-    let frame: CGRect
-}
-```
-
-## 7.6 WindowSearchResult
-
-```swift
-struct WindowSearchResult: Identifiable, Hashable {
-    let id: WindowID
-    let window: WindowRecord
-    let score: Double
-    let matchReasons: [MatchReason]
-}
-```
-
-## 7.7 ActivationResult
-
-```swift
-enum ActivationResult: Equatable {
-    case success
-    case permissionDenied
-    case targetNotFound
-    case appActivationFailed
-    case windowRaiseFailed
-    case focusVerificationFailed
-    case unknown(String)
-}
-```
+## 14. Required Implementation Tasks
 
-## 7.8 UsageHistory
+These tasks represent architecture work implied by the new product shape.
 
-```swift
-struct UsageHistory: Codable, Equatable {
-    var windows: [String: WindowUsageRecord]
-    var queryPreferences: [String: String]
-}
+### 14.1 App Shell Migration
 
-struct WindowUsageRecord: Codable, Equatable {
-    let windowID: String
-    let activationCount: Int
-    let lastActivatedAt: Date
-}
-```
+- convert the app to background-first startup behavior
+- keep the debug window behind launch configuration
+- add menu bar scene/controller as a primary surface
 
-## 7.9 OverlayViewState
+### 14.2 Coordinator Refactor
 
-```swift
-struct OverlayViewState: Equatable {
-    let queryText: String
-    let results: [WindowSearchResult]
-    let selectedIndex: Int?
-    let permissionState: AccessibilityStatus
-    let errorMessage: String?
-    let isLoading: Bool
-}
-```
+- split `AppCoordinator` into smaller coordinators or view models by responsibility
+- extract shared app status derivation
+- separate launcher lifecycle from settings lifecycle
 
-## 8. Search Design
+### 14.3 Launcher Rewrite
 
-## 8.1 Parsing Strategy
+- replace `PlaceholderOverlayView` with a compact launcher
+- add dropdown list that supports both command items and window items
+- implement dedicated unavailable state and no-result state
 
-The parser should be simple and stable.
+### 14.4 Command System
 
-Recommended behavior:
+- extend query parsing for `/settings`
+- add command suggestion provider
+- add command completion and routing
 
-- trim leading and trailing whitespace
-- if input is empty after trim, treat it as default `/win`
-- if input starts with `/win`, parse command and tokens
-- if input does not start with `/`, still interpret it as `/win <raw text>` for usability, or reject it explicitly; choose one policy and document it in code comments
+### 14.5 Search Enhancement
 
-For MVP, the lower-risk choice is:
+- add pinyin indexing
+- add initials matching with lower ranking
+- update scoring to combine Hanzi, pinyin, initials, history, and minimized state
 
-- accept bare input as equivalent to `/win <input>`
+### 14.6 Settings Implementation
 
-This reduces friction without changing product semantics.
+- persist user-configured hotkey
+- display Accessibility state
+- display hotkey registration state
+- add permission request action
 
-## 8.2 Matching Strategy
+### 14.7 Hotkey Health
 
-Matching should happen over normalized lowercase strings.
+- teach the hotkey service to surface registration failures
+- trigger re-registration when settings change
+- propagate health changes into settings and menu bar
 
-Fields:
+### 14.8 Status Surface Implementation
 
-- `appName`
-- `title`
-- `workingDir` if present
-- `screen.name`
-- `screen.index`
+- add menu bar icon state changes
+- add menu actions for settings and quit
+- add tooltip or equivalent lightweight status hint
 
-Filtering logic:
+## 15. Testing Strategy
 
-- explicit field filters must match their fields
-- all free-text terms must match somewhere in the combined searchable fields
+## 15.1 Unit Tests
 
-## 8.3 Scoring Strategy
+Add or expand coverage for:
 
-Recommended first-pass scoring:
+- command parsing
+- command suggestion filtering
+- launcher state transitions
+- pinyin ranking rules
+- initials ranking below full pinyin
+- app status derivation
+- hotkey settings persistence
 
-```text
-+ app exact match
-+ app prefix match
-+ title exact or prefix match
-+ title substring match
-+ workingDir substring match
-+ recent activation bonus
-+ query preference bonus
-- minimized penalty
-```
+## 15.2 Integration Tests
 
-Implementation note:
+Add or expand coverage for:
 
-- keep the first scorer additive and transparent
-- avoid ML-like or opaque tuning in MVP
+- launcher invocation flow
+- command completion flow
+- `/settings` routing
+- unavailable launcher state when permission is missing
+- hotkey re-registration after settings update
 
-## 9. Discovery Design
-
-## 9.1 Data Sources
-
-Primary sources:
-
-- `NSWorkspace` for running application metadata
-- `AXUIElement` for window enumeration and window attributes
-
-Needed Accessibility attributes include:
-
-- title
-- minimized state
-- position
-- size
-- focused/main window where available
-
-## 9.2 Discovery Pipeline
-
-```text
-List running apps
--> Skip background-only or clearly irrelevant processes
--> Build app AX reference
--> Enumerate app windows
--> Read attributes per window
--> Build DiscoveredWindow list
-```
-
-## 9.3 Filtering During Discovery
-
-Discovery should avoid over-filtering. Prefer to keep borderline windows in discovery and exclude them later only if they cause obvious UX issues.
-
-MVP exclusion candidates:
-
-- windows with unusable platform references
-- windows belonging to the switcher app itself
-- non-interactive or zero-size artifacts when clearly detectable
-
-## 10. Metadata Resolution Design
-
-## 10.1 Title Normalization
-
-Rules:
-
-- use the Accessibility title when present and non-empty
-- otherwise use `(Untitled Window)`
-
-## 10.2 Screen Resolution
-
-Resolve the owning screen from the window frame.
-
-Recommended algorithm:
-
-1. calculate the intersection area between the window frame and each screen frame
-2. choose the screen with the largest intersection
-3. if no frame exists, keep screen as unknown
-
-## 10.3 Working Directory Enrichment
-
-MVP default:
-
-- set `workingDir = nil`
-
-Future extension:
-
-- add app-specific metadata adapters behind a separate protocol
-
-Suggested future interface:
-
-```swift
-protocol WindowMetadataAdapting {
-    func workingDirectory(for window: WindowRecord) -> String?
-}
-```
-
-This should not be implemented in the MVP critical path unless needed.
-
-## 11. Activation Design
-
-## 11.1 Activation Contract
-
-The activation pipeline is successful only if:
-
-- the target application is active
-- the target window is frontmost
-- keyboard focus lands in the intended window
-
-## 11.2 Activation Pipeline
-
-Recommended sequence:
-
-```text
-1. Re-resolve target window reference
-2. If minimized, clear minimized state
-3. Activate owning application
-4. Raise target window
-5. Set focused/main window if API path supports it
-6. Verify resulting focused app and window
-7. Retry once if verification fails
-```
-
-## 11.3 Verification
-
-Verification should check:
-
-- foreground application pid matches target pid
-- target window still exists
-- focused or main window is the expected target where available
-
-If exact focused-window verification is not possible for some apps, use best available evidence and log the downgrade.
-
-## 11.4 Retry Policy
-
-Recommended MVP retry policy:
-
-- at most 1 automatic retry
-- short delay between attempt and verification
-- no infinite retries
-
-## 12. Permission Handling
-
-Behavior:
-
-- on app start, permission may be checked passively
-- on first meaningful invocation, if missing, show permission guidance state
-- avoid repeatedly triggering system prompts once the user has declined in the current session
-
-Suggested status model:
-
-```swift
-enum AccessibilityStatus: Equatable {
-    case authorized
-    case denied
-    case notDetermined
-}
-```
-
-## 13. Persistence Design
-
-## 13.1 Storage Format
-
-MVP recommendation:
-
-- store usage history as JSON in Application Support
-
-Reason:
-
-- simple to inspect
-- sufficient for low-volume local state
-- easy to replace later
-
-## 13.2 Persistence Rules
-
-- failed activations do not update history
-- history writes should be async or buffered to avoid blocking UI
-- corrupted history should fall back to empty state
-
-## 14. Error Handling
-
-The system should represent errors explicitly rather than relying only on logs.
-
-Expected categories:
-
-- permission unavailable
-- discovery failure
-- stale target
-- activation failure
-- verification failure
-
-UI handling guidance:
-
-- transient failures should appear as lightweight overlay messages
-- permission failures should switch overlay into a clear instructional state
-
-## 15. Logging and Diagnostics
-
-Recommended log points:
-
-- hotkey invocation
-- permission state at invocation
-- number of windows discovered
-- parsed query
-- number of search results
-- activation target
-- activation outcome
-- retry occurrences
-
-Logs should help answer:
-
-- did discovery succeed
-- did search return what we expected
-- did activation fail before or after app activation
-
-## 16. Testing Strategy
-
-## 16.1 Unit Tests
-
-Focus on deterministic logic:
-
-- query parsing
-- token normalization
-- filtering logic
-- scoring logic
-- history bonus calculation
-
-## 16.2 Integration Tests
-
-Focus on app-level orchestration where feasible:
-
-- overlay state transitions
-- permission-state presentation
-- activation pipeline behavior using mocked platform services
-
-## 16.3 Manual Validation Matrix
+## 15.3 Manual Validation Matrix
 
 Must manually validate:
 
-- single display normal window activation
-- multi-display target activation
-- minimized window restoration
-- multiple windows of the same app
-- windows with missing title
-- no permission flow
+- background launch with no debug window
+- menu bar visibility and status
+- launcher wake from hotkey
+- `Esc` dismissal
+- `/` command suggestions
+- `/win` tab completion
+- `/settings` execution
+- Chinese direct matching
+- full pinyin matching
+- initials matching
+- Accessibility missing flow
+- shortcut reconfiguration flow
 
-## 17. Open Technical Risks
+## 16. Technical Risks
 
-### 17.1 Accessibility API Variability
+### 16.1 Menu Bar And Background App Behavior
 
-Different apps may expose window data inconsistently.
+Risk:
 
-Mitigation:
-
-- normalize missing values
-- verify activation results
-- keep logs detailed
-
-### 17.2 Window Identity Stability
-
-Window references may become stale between search and activation.
+- macOS app lifecycle behavior can become awkward when mixing settings, launcher panel, and optional debug window
 
 Mitigation:
 
-- re-resolve where needed
-- fail safely if target disappears
+- keep one app-session coordinator as the single source of truth
+- keep debug mode isolated
 
-### 17.3 Multi-Display Focus Ambiguity
+### 16.2 Hotkey Registration Failure Visibility
 
-Some apps may activate without clearly exposing focused window state.
+Risk:
+
+- registration may fail silently or conflict with system-level shortcuts
 
 Mitigation:
 
-- verify at app and window level where available
-- retry once
-- log downgrade cases
+- make registration status explicit
+- expose failure in settings and menu bar
 
-## 18. Future Refactoring Paths
+### 16.3 Pinyin Search Quality
 
-Likely future refactors:
+Risk:
 
-- replace JSON history with SQLite if state grows
-- introduce app-specific metadata adapters
-- add event-driven window cache invalidation
-- split platform integrations into separate packages if platform support expands
+- poor transliteration or tokenization can make results feel random
+
+Mitigation:
+
+- keep scoring explicit
+- test with a representative Chinese app/title set
+- separate phonetic encoding from scoring
+
+### 16.4 State Explosion In Launcher
+
+Risk:
+
+- command suggestions, unavailable state, loading state, and result state can become tangled in one view model
+
+Mitigation:
+
+- model launcher state explicitly
+- keep command routing separate from search logic
+
+## 17. Migration Guidance
+
+Recommended migration order:
+
+1. introduce shared settings and app-status models
+2. add menu bar and background-first app shell
+3. refactor coordinator boundaries
+4. replace placeholder overlay with compact launcher state and UI
+5. add command discovery and `/settings`
+6. add configurable hotkey and health feedback
+7. add pinyin search enhancements
+8. harden tests and diagnostics
+
+This order preserves existing window discovery and activation work while moving the app toward the revised product model.

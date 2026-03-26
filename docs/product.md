@@ -2,392 +2,409 @@
 
 ## 1. Purpose
 
-This document is the long-lived product specification for the macOS window switcher.
+This document defines the user-facing product behavior of the macOS window switcher.
 
-It is used to:
+It is the long-lived reference for:
 
-- define intended software behavior
-- capture product constraints and non-goals
-- resolve product-level ambiguity during development
-- serve as the reference for future iteration
+- what the product is
+- how the main user flows work
+- which capabilities are supported
+- which constraints and non-goals remain true
 
-This document should be updated when product behavior changes in a meaningful way.
+This document is intentionally product-focused. It should describe behavior, not implementation details.
 
-## 2. Product Definition
+## 2. Product Summary
 
-The product is a global window search and activation tool for macOS.
+Window Switcher is a keyboard-first macOS utility for finding and activating application windows.
 
-When the user presses a configured global shortcut, the app shows a search overlay on the current active screen. The user enters a structured query, sees matching windows, and presses `Enter` to switch focus to the target window.
+The default product form is:
 
-The product is optimized for developer workflows where many windows from the same applications are open at once.
+- the app runs in the background
+- the user presses a global shortcut to summon a lightweight launcher
+- the user types a query into a single input field
+- the user selects a result from a dropdown list
+- the target window is activated and the launcher disappears
 
-## 3. Primary Goal
+The product is optimized for users who frequently switch among many open windows, including multiple windows from the same application.
 
-Replace inefficient window switching flows such as `Cmd-Tab`, Mission Control, and manual mouse selection with a fast keyboard-driven flow:
+## 3. Product Modes
 
-`global shortcut -> query -> choose window -> focus target window`
+The product has two user-visible modes and one developer-facing mode.
 
-## 4. Product Scope
+### 3.1 Background Launcher Mode
 
-### In Scope
+This is the default mode for normal use.
 
-- global shortcut to open and close the overlay
-- search for standard macOS windows
-- search for minimized windows
-- real-time filtering while typing
-- keyboard-only selection and activation
-- window activation on multi-display setups
-- lightweight structured query syntax
-- ranking informed by recent usage
+Behavior:
 
-### Out of Scope
+- the app starts without presenting the main search window
+- it remains available in the background
+- the launcher appears only when summoned by the configured global shortcut
 
-- browser tab search
-- file search
-- command launcher behavior
-- cross-platform support in MVP
-- guaranteed working directory extraction for all applications
-- plugin system
-- advanced query language with boolean operators
+### 3.2 Settings Mode
 
-## 5. Core User Experience
+The product includes a dedicated settings window for configuration and status.
 
-### 5.1 Invocation
+The settings window is used to:
 
-The user presses a configured global shortcut such as `Option+Space`.
+- change the global shortcut
+- inspect required permissions
+- trigger permission requests when needed
+- understand current product status
+- inspect shortcut registration health
 
-The app opens a floating search UI centered on the currently active display.
+Settings entry points:
 
-### 5.2 Search
+- a Settings action in the menu bar item
+- `/settings` from the launcher
 
-The user enters a query such as:
+### 3.3 Debug Window Mode
 
-```text
-/win vscode
-/win vscode cloud
-/win app:vscode title:cloud
-```
+The existing larger window-based UI may remain available for debugging and development workflows.
 
-The app shows matching windows in a ranked list.
+Rules:
 
-### 5.3 Selection
+- debug mode is not the default user experience
+- debug mode is enabled only through a launch-time control intended for development use
+- debug mode must not change the default background-launcher behavior for regular users
 
-The user navigates results with the keyboard:
+## 4. Primary User Experience
 
-- `Up` / `Down` changes the highlighted result
-- `Enter` activates the highlighted result
-- `Esc` closes the overlay
+The primary flow is:
 
-### 5.4 Activation
+`global shortcut -> launcher appears -> type -> select result -> focus target window`
 
-When the user confirms a result:
+This flow must remain fast, keyboard-first, and predictable.
 
-1. If the window is minimized, restore it.
-2. Activate the owning application.
-3. Raise the target window to the front.
-4. Move effective keyboard focus to the target window.
-5. Ensure the active focus ends up on the display containing the target window.
+## 5. User Surfaces
 
-## 6. Supported Object Model
+## 5.1 Launcher
 
-### 6.1 Window
+The launcher is the main interaction surface.
 
-For MVP, a searchable window is:
+It should contain:
 
-- a standard macOS application window
-- a minimized application window
+- one input field
+- one dropdown result list below the input
 
-Excluded from MVP unless later specified:
+It should not require additional panes, tabs, or persistent side content for the core window-switching flow.
 
-- menu bar items
-- transient panels not intended for user switching
-- browser tabs as first-class entities
+Launcher rules:
 
-### 6.2 Working Directory
+- the launcher appears near the center of the active screen
+- the launcher becomes ready for typing immediately
+- the launcher hides when the interaction is finished or cancelled
+- if there are no results, the dropdown list is hidden
+- the launcher must distinguish between no-result state and unavailable state caused by missing permission
 
-`workingDir` is an optional metadata field.
+### 5.1.1 Result List
 
-Constraints:
+The result list is a dropdown attached to the input field.
 
-- it is not required for core functionality
-- it may be unavailable for many applications on macOS
-- the system must remain correct when this field is absent
+Rules:
 
-If available in future iterations, it is used as an additional display and search field only.
+- the list shows matching window-search results
+- the list is hidden when empty
+- the list has a fixed visible height
+- the list shows up to 5 items without scrolling
+- if more than 5 results exist, the list becomes scrollable
 
-## 7. Product Constraints
+The same dropdown surface may also show command suggestions when the current input indicates command discovery or command completion intent.
 
-### 7.1 Platform
+### 5.1.2 Launcher Dismissal
 
-MVP targets macOS only.
+The launcher must disappear when:
 
-### 7.2 Permissions
+- the user presses `Esc`
+- the user confirms a result
+- the app determines that the interaction should be cancelled
 
-The product requires Accessibility permission to inspect and focus windows reliably.
+Pressing the global shortcut while the app is running in the background must wake the app and show the launcher.
 
-Without Accessibility permission:
+Repeated use of the global shortcut is not required as a close mechanism in the default product flow. Dismissal is primarily handled through `Esc` and successful selection.
 
-- search and activation must not pretend to work
-- the UI should explain that permission is required
+## 5.2 Settings Window
 
-### 7.3 Multi-Display Behavior
+The settings window is the persistent configuration surface.
 
-This is a product-level requirement, not an implementation detail.
+At minimum, it must provide:
 
-When a window on another display is selected:
+- current shortcut display
+- shortcut editing
+- permission status display
+- a clear action to request missing permission
+- shortcut registration status
+- clear feedback when the configured shortcut cannot be registered or conflicts with system behavior
 
-- the chosen window must become frontmost
-- keyboard focus must move into that window
-- the resulting active context must be the target display's window, not just the app in general
+If required permission is missing, the settings window should make that obvious without the user needing to guess why the product cannot work fully.
 
-The product must not rely on manually moving the mouse pointer to satisfy this behavior.
+The settings window may include a developer-oriented area for debug-only controls, but those controls must remain clearly separated from normal end-user settings.
 
-### 7.4 Minimized Windows
+## 5.3 Menu Bar Item
 
-Minimized windows are part of the searchable set.
+The product should expose a persistent menu bar item.
 
-When selected:
+The menu bar item is used to:
 
-- they must be restored before activation is considered complete
+- show that the app is running
+- expose current product status at a glance
+- provide a Settings entry
+- provide basic utility actions such as quit when needed
 
-## 8. Query Language
+Hovering over the menu bar item should help the user understand current status through standard macOS affordances such as tooltip text when practical.
 
-### 8.1 MVP Command Set
+The menu bar item should communicate at least these product states:
 
-Only one top-level command is supported in MVP:
+- ready
+- accessibility permission missing
+- shortcut registration unavailable or failed
 
-```text
-/win
-```
+## 6. Invocation And Lifecycle
 
-### 8.2 Syntax
+### 6.1 Default Invocation
 
-Supported forms:
+The default shortcut is `Option+Space`.
 
-```text
-/win <term...>
-/win app:<name>
-/win title:<text>
-/win screen:<name-or-index>
-```
+The shortcut must be configurable in settings.
+
+### 6.2 Wake Behavior
+
+When the user presses the configured shortcut:
+
+- if the app is already running in the background, the launcher appears immediately
+- if the launcher is already visible, repeated shortcut invocation does not need to dismiss it
+- the interaction must begin on the currently active screen
+
+### 6.3 Cancel Behavior
+
+`Esc` is the universal cancel key for the launcher.
+
+Expected result:
+
+- the launcher disappears
+- no window switch happens
+- focus returns to the user's prior context naturally
+
+## 7. Search Model
+
+## 7.1 Search Scope
+
+For the window-switching experience, searchable objects are:
+
+- standard macOS application windows
+- minimized application windows
+
+Not part of this product scope:
+
+- browser tabs as first-class items
+- files
+- command launching unrelated to window switching
+
+## 7.2 Input Model
+
+The launcher exposes a single input field.
+
+Window search is the default behavior of this input field.
+
+The product may also support command-like input forms such as `/win`, but the interface must still feel like one simple search box rather than a command console.
+
+Supported behavior:
+
+- typing updates results in real time
+- the first selectable result is highlighted by default when results exist
+- result filtering happens while the launcher is open
+- when the user types `/`, the dropdown may switch to command suggestions such as `/win` and `/settings`
+- command suggestions should include a short inline description of the action they perform
+
+## 7.3 Query Semantics
+
+The current top-level search capability is window search.
+
+The product should support both of the following forms:
+
+- plain input as the default window-search path
+- `/win` as the explicit window-search command for compatibility and future expansion
+- `/settings` as a command that opens the settings window
+
+Command discovery behavior:
+
+- typing `/` should surface available commands in the dropdown
+- typing a partial command such as `/w` should filter command suggestions
+- command suggestions should be selectable using the same highlighted-row model as normal results
+- the highlighted command suggestion may be accepted through `Tab`
+- accepting `/win` through completion should transform the input into `/win ` with a trailing space and ready cursor placement
+
+Supported query intent includes:
+
+- application name matching
+- window title matching
+- screen matching
+- optional metadata matching when available
+
+The product should favor forgiving matching over rigid exact syntax, as long as result ordering remains explainable.
+
+## 7.4 Chinese And Pinyin Matching
+
+Window search must support matching Chinese window or application names through pinyin-aware search.
 
 Examples:
 
-```text
-/win vscode
-/win vscode cloud
-/win app:vscode cloud
-/win title:cloud
-/win screen:2 vscode
-```
+- a window titled `飞书` should be discoverable by typing `飞书`
+- the same result should also be discoverable by typing `feishu`
 
-### 8.3 Semantics
+Expected matching support:
 
-- unqualified terms match against `appName`, `title`, and `workingDir` when present
-- `app:` filters by application name
-- `title:` filters by window title
-- `screen:` filters by screen name or index
-- multiple terms are combined with logical AND
-- multiple filters are combined with logical AND
+- direct Hanzi matching
+- full pinyin matching
+- pinyin initial-letter matching
+- common mixed-input matching when practical
 
-### 8.4 Explicit Non-Goals For MVP
+Pinyin support is a search enhancement, not a separate mode. It should feel native to normal typing in the single input box.
 
-The following are intentionally unsupported in MVP:
+Ranking guidance:
 
-- `OR`
-- `NOT`
-- grouping with parentheses
-- regex
-- fuzzy syntax beyond simple token parsing
+- exact or strong Hanzi matches should rank above transliterated matches when otherwise comparable
+- full pinyin matches should rank above initial-letter-only matches when otherwise comparable
+
+## 8. Keyboard Interaction
+
+Keyboard control is a first-class product requirement.
+
+Required behavior:
+
+- `Up` moves selection upward through the list
+- `Down` moves selection downward through the list
+- `Tab` confirms command completion when the user is in command-discovery or command-completion context
+- `Tab` otherwise moves selection forward through the result list by default
+- `Enter` confirms the currently highlighted result
+- `Esc` dismisses the launcher
+
+Selection rules:
+
+- keyboard navigation must work without pointer interaction
+- the highlighted item must remain visible inside the scrollable list
+- if no results exist, `Enter` must not trigger an undefined action
+- `Tab` behavior must remain context-sensitive but predictable
+- command completion via `Tab` must not unexpectedly activate a window
+
+Interaction consistency rule:
+
+- when the user is composing a top-level command such as `/w`, `Tab` should prefer command completion over result navigation
+- once the command has been completed and the user is entering search terms such as `/win fei`, `Tab` should return to result-list navigation unless a future command-specific completion rule is explicitly defined
 
 ## 9. Result Presentation
 
-Each result should display, at minimum:
+Each result should display enough information for reliable disambiguation.
+
+Required fields:
 
 - app icon
 - app name
 - window title
-- display identifier
-- minimized status when applicable
+- display identifier when relevant
+- minimized state when relevant
 
-Optional field:
+If a window has no usable title, the UI should show a neutral fallback such as `(Untitled Window)`.
 
-- working directory
+The launcher should remain visually compact and easy to scan.
 
-If a window has no visible title, the UI should display:
+## 10. Activation Behavior
 
-```text
-(Untitled Window)
-```
+When the user confirms a result, the product must try to make that window the active working context.
 
-## 10. Ranking Principles
-
-Search is not only filtering. Results must also be ranked.
-
-Signals that should influence ranking:
-
-- title match quality
-- app name match quality
-- working directory match quality when available
-- recent successful usage
-- preference for current-screen context when appropriate
-- slight preference for non-minimized windows over minimized windows
-
-The ranking model should remain explainable and deterministic enough to debug.
-
-## 11. Functional Requirements
-
-### 11.1 Overlay
-
-- the overlay opens from a global shortcut
-- the overlay can be dismissed with `Esc`
-- invoking the shortcut again may close the overlay
-- the overlay appears on the current active display
-
-### 11.2 Search Lifecycle
-
-- when the overlay opens, the app loads a current window snapshot
-- filtering happens in memory while the overlay is open
-- typing updates the result list in real time
-- the first result is highlighted by default
-
-### 11.3 Activation Lifecycle
-
-On result confirmation, the system must:
+Required activation behavior:
 
 1. verify the target still exists
 2. restore it if minimized
 3. activate the owning application
 4. raise the target window
-5. verify focus success
+5. move effective keyboard focus to the target window
 
-If activation fails, the system may retry a small number of times before reporting failure.
+This must work across multiple displays in normal use.
 
-### 11.4 History
+Success means the chosen window becomes the usable frontmost target, not merely that the application becomes active.
 
-The product stores recent successful activations to improve ordering.
+## 11. Permissions
 
-History is a ranking input, not a source of truth for window existence.
+The product depends on macOS permissions to inspect and activate windows reliably.
 
-## 12. Non-Functional Requirements
+At minimum, the product must expose current permission status clearly.
 
-### 12.1 Performance Targets
+The only required permission in the current product phase is Accessibility permission.
 
-- overlay open latency: under 100ms target
-- initial window snapshot: under 300ms target
-- incremental filter update: under 16ms target, under 50ms acceptable for MVP
-- activation should feel effectively immediate to the user
+Permission rules:
 
-### 12.2 Reliability
+- settings must show whether the required permission is granted
+- when permission is missing, the UI must show a clear `Request Permission` action
+- the product must not pretend window search or activation is fully available when permission is missing
 
-- failure in one app should not break the overall tool
-- missing metadata must degrade gracefully
-- stale search results must be handled safely at activation time
+Launcher state guidance:
 
-### 12.3 Maintainability
+- when permission is missing, the launcher should show a dedicated unavailable state rather than an ordinary empty-result state
+- the unavailable state should explain what is missing and point the user toward settings or permission request flow
 
-The codebase should preserve a clean separation between:
+If permission is unavailable, the product should fail clearly and locally rather than behaving inconsistently.
 
-- UI and interaction flow
-- query parsing
-- window discovery
-- ranking
-- activation
-- persistence
+## 12. Product Principles
 
-This separation is important because product behavior will continue evolving.
+The following principles should guide product decisions:
 
-## 13. Behavioral Rules
+1. background-first, summon-on-demand interaction is the default experience
+2. keyboard-only use is a first-class requirement
+3. the launcher should stay simple: one input, one result list
+4. correctness of activation matters more than decorative UI
+5. search behavior should be forgiving, but not mysterious
+6. settings should make system requirements visible and actionable
+7. debug UI must not leak into the default user workflow
+8. command discovery should be learnable from the launcher itself
+9. different launcher states must be clearly distinguishable
 
-These rules should remain true unless this document is explicitly changed.
+## 13. Performance Expectations
 
-### 13.1 Search Rules
+Target experience:
 
-- `/win` is the only supported command in MVP
-- unknown advanced syntax should not silently change semantics
-- absence of `workingDir` must never remove a valid result unless the query explicitly requires it in a future version
+- launcher appears quickly enough to feel immediate
+- typing feels real-time
+- result navigation feels continuous
+- activation feels immediate in normal cases
 
-### 13.2 Focus Rules
+The launcher should feel materially faster than using `Cmd-Tab` followed by manual visual search.
 
-- success means the target window is frontmost and usable
-- app activation alone is not sufficient if the wrong window remains focused
-- restoring a minimized window is part of successful activation, not a separate best-effort action
+## 14. Constraints And Non-Goals
 
-### 13.3 UI Rules
+Current constraints:
 
-- keyboard-only usage is a first-class requirement
-- the overlay should remain visually simple and fast
-- no product behavior should depend on pointer interaction
+- macOS only
+- dependent on platform permission behavior
+- some metadata may be unavailable or inconsistent across applications
 
-## 14. Product Decision Rules
+Current non-goals:
 
-This document is intended to answer product questions that arise during development.
+- browser-tab switching
+- file search
+- general command palette behavior outside window switching
+- cross-platform support in the current product phase
+- advanced boolean query language
 
-When implementation details are unclear, use these rules:
+## 15. Future Expansion
 
-1. Prefer the behavior that preserves the user-visible contract in this document.
-2. Prefer correctness of window focus over extra metadata richness.
-3. Prefer predictable query semantics over clever parsing.
-4. Prefer graceful omission of optional metadata over inferred but misleading data.
-5. Prefer keyboard-first behavior over pointer-assisted behavior.
+This product structure leaves room for future additions such as:
 
-If a development question cannot be answered from these rules, the product document should be updated before the behavior becomes implicit in code.
+- more searchable object types
+- more commands in the same launcher
+- richer ranking based on usage history
+- app-specific metadata enrichments
 
-## 15. Error Handling Guidance
+Any future expansion must preserve the default compact launcher interaction unless this document is explicitly changed.
 
-Expected failure modes:
+## 16. Change Management
 
-- Accessibility permission missing
-- target window disappeared between search and activation
-- activation did not yield the intended focused window
-- metadata such as title or working directory unavailable
+When product behavior changes, update this document by changing the relevant sections directly.
 
-Required handling principles:
+Preferred update order:
 
-- fail clearly
-- fail locally
-- do not corrupt future searches
-- do not freeze the UI
+1. update the user-facing behavior
+2. update the capability or constraint
+3. update product principles if a new decision rule is needed
 
-## 16. Future Extension Points
-
-Later product expansion may include:
-
-- app-specific metadata adapters
-- working directory extraction for selected applications
-- additional top-level commands
-- browser tab support
-- more advanced ranking rules
-
-These are future extensions, not MVP commitments.
-
-## 17. Development Usage
-
-Use this document as the source of truth for:
-
-- what user-visible behavior is required
-- which constraints are mandatory
-- which items are optional or explicitly out of scope
-
-Do not use this document as a technical design spec.
-
-When development runs into ambiguity:
-
-1. preserve the product constraints first
-2. preserve user-visible correctness second
-3. defer optional metadata or polish third
-
-Technical architecture, module boundaries, interfaces, and implementation choices should live in separate engineering documents.
-
-## 18. Change Management
-
-This document is expected to evolve.
-
-Whenever product behavior changes, update the relevant sections rather than appending ad hoc notes elsewhere.
-
-Preferred update pattern:
-
-1. adjust scope or behavior definition
-2. update constraints if they changed
-3. add or refine product decision rules if ambiguity was discovered
-4. keep MVP and future-extension boundaries explicit
+This document should remain a functional product handbook, not a technical design record.
