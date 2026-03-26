@@ -25,6 +25,7 @@ let package = Package(
                 "WindowSwitcher/Application/Overlay/OverlayViewModel.swift",
                 "WindowSwitcher/Domain/Models/AppStatus.swift",
                 "WindowSwitcher/Domain/Models/GlobalHotkeyRegistrationStatus.swift",
+                "WindowSwitcher/Domain/Models/SharedAppStatus.swift",
                 "WindowSwitcher/Domain/Models/ScreenDescriptor.swift",
                 "WindowSwitcher/Domain/Models/UserSettings.swift",
                 "WindowSwitcher/Domain/Models/UsageHistory.swift",

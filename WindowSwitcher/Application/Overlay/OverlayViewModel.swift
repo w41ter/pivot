@@ -36,13 +36,14 @@ final class LauncherViewModel: LauncherViewModeling {
     private let onStateChanged: (LauncherState) -> Void
     private let commandSuggestionsProvider: (String) -> [CommandSuggestion]
 
+    private var sharedAppStatus: SharedAppStatus
     private var windows: [WindowRecord]
 
     init(
         windows: [WindowRecord] = [],
         initialInput: String = "",
         initialPermissionState: AccessibilityStatus = .notDetermined,
-        initialAppStatus: AppStatus? = nil,
+        initialSharedAppStatus: SharedAppStatus? = nil,
         queryParser: QueryParsing = QueryParser(),
         searchUseCase: any SearchUsing = SearchUseCase(),
         permissionStatusProvider: @escaping () -> AccessibilityStatus = { .authorized },
@@ -67,12 +68,16 @@ final class LauncherViewModel: LauncherViewModeling {
         self.onDismissRequested = onDismissRequested
         self.onStateChanged = onStateChanged
         self.commandSuggestionsProvider = commandSuggestionsProvider ?? Self.defaultCommandSuggestions(for:)
+        self.sharedAppStatus = initialSharedAppStatus ?? SharedAppStatus(
+            accessibilityStatus: initialPermissionState,
+            hotkeyRegistrationStatus: .inactive(hotkey: .overlayToggle)
+        )
 
         state = Self.makeState(
             inputText: initialInput,
             windows: windows,
             permissionState: initialPermissionState,
-            appStatus: initialAppStatus ?? Self.appStatus(for: initialPermissionState),
+            appStatus: self.sharedAppStatus.appStatus,
             queryParser: queryParser,
             searchUseCase: searchUseCase,
             currentSelection: nil,
@@ -221,6 +226,16 @@ final class LauncherViewModel: LauncherViewModeling {
         // Reserved for command completion / context-sensitive tab behavior.
     }
 
+    func updateSharedAppStatus(_ sharedAppStatus: SharedAppStatus) {
+        self.sharedAppStatus = sharedAppStatus
+        rebuildState(
+            inputText: state.inputText,
+            permissionState: permissionStatusProvider(),
+            messageOverride: state.message,
+            isLoading: state.isLoading
+        )
+    }
+
     private func apply(command: CommandSuggestion) {
         switch command.action {
         case let .completeInput(replacement):
@@ -266,7 +281,7 @@ final class LauncherViewModel: LauncherViewModeling {
             inputText: inputText,
             windows: windows,
             permissionState: permissionState,
-            appStatus: Self.appStatus(for: permissionState),
+            appStatus: sharedAppStatus.appStatus,
             queryParser: queryParser,
             searchUseCase: searchUseCase,
             currentSelection: state.selectedIndex,
@@ -340,10 +355,6 @@ final class LauncherViewModel: LauncherViewModeling {
 
         guard let current else { return 0 }
         return min(max(current, 0), count - 1)
-    }
-
-    private static func appStatus(for permissionState: AccessibilityStatus) -> AppStatus {
-        permissionState == .authorized ? .ready : .accessibilityPermissionMissing
     }
 
     private static func windowMessage(for query: WindowQuery, resultCount: Int, isLoading: Bool) -> LauncherMessage? {

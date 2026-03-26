@@ -73,6 +73,29 @@ final class LauncherViewModelTests: XCTestCase {
     }
 
     @MainActor
+    func testSharedAppStatusUpdatePropagatesHotkeyFailureIntoLauncherState() {
+        let viewModel = LauncherViewModel(
+            initialPermissionState: .authorized,
+            permissionStatusProvider: { .authorized }
+        )
+
+        viewModel.updateSharedAppStatus(
+            SharedAppStatus(
+                accessibilityStatus: .authorized,
+                hotkeyRegistrationStatus: .unavailable(
+                    hotkey: .overlayToggle,
+                    reason: "Shortcut is already in use."
+                )
+            )
+        )
+
+        XCTAssertEqual(
+            viewModel.state.appStatus,
+            .hotkeyUnavailable(reason: "Shortcut is already in use.")
+        )
+    }
+
+    @MainActor
     func testDismissTransitionsToHiddenState() {
         let viewModel = LauncherViewModel(
             initialPermissionState: .authorized,

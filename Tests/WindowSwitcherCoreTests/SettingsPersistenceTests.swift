@@ -25,7 +25,7 @@ final class SettingsPersistenceTests: XCTestCase {
     }
 
     @MainActor
-    func testSettingsCoordinatorPersistsUpdatedHotkeyAndTracksRegistrationState() {
+    func testSettingsCoordinatorPersistsUpdatedHotkey() {
         let suiteName = "WindowSwitcherCoreTests.SettingsCoordinator.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
         defaults.removePersistentDomain(forName: suiteName)
@@ -40,13 +40,8 @@ final class SettingsPersistenceTests: XCTestCase {
         )
 
         coordinator.updateHotkey(updatedHotkey)
-        coordinator.updateHotkeyRegistrationStatus(.unavailable(message: "Shortcut is already in use."))
 
         XCTAssertEqual(coordinator.settings.hotkey, updatedHotkey)
         XCTAssertEqual(store.load().hotkey, updatedHotkey)
-        XCTAssertEqual(
-            coordinator.hotkeyRegistrationStatus,
-            .unavailable(message: "Shortcut is already in use.")
-        )
     }
 }

@@ -35,19 +35,20 @@ final class AppSessionCoordinator: ObservableObject {
         appCoordinator.$accessibilityStatus
             .sink { [weak self] status in
                 self?.statusCoordinator.updateAccessibilityStatus(status)
-                self?.settingsCoordinator.updateAccessibilityStatus(status)
+                guard let self else { return }
+                self.appCoordinator.updateSharedAppStatus(self.statusCoordinator.sharedStatus)
             }
             .store(in: &cancellables)
 
         hotkeyService.setRegistrationStatusHandler { [weak self] status in
-            self?.statusCoordinator.updateHotkeyRegistrationStatus(status)
-            self?.settingsCoordinator.updateHotkeyRegistrationStatus(status)
+            guard let self else { return }
+            self.statusCoordinator.updateHotkeyRegistrationStatus(status)
+            self.appCoordinator.updateSharedAppStatus(self.statusCoordinator.sharedStatus)
         }
 
         statusCoordinator.updateAccessibilityStatus(appCoordinator.accessibilityStatus)
         statusCoordinator.updateHotkeyRegistrationStatus(hotkeyService.registrationStatus)
-        settingsCoordinator.updateAccessibilityStatus(appCoordinator.accessibilityStatus)
-        settingsCoordinator.updateHotkeyRegistrationStatus(hotkeyService.registrationStatus)
+        appCoordinator.updateSharedAppStatus(statusCoordinator.sharedStatus)
     }
 
     func start() {
@@ -56,6 +57,7 @@ final class AppSessionCoordinator: ObservableObject {
         appCoordinator.start()
         statusCoordinator.updateAccessibilityStatus(appCoordinator.accessibilityStatus)
         statusCoordinator.updateHotkeyRegistrationStatus(hotkeyService.registrationStatus)
+        appCoordinator.updateSharedAppStatus(statusCoordinator.sharedStatus)
         scheduleStartupHotkeyRetryIfNeeded()
         AppLogger.coordination.notice(
             "App session started with status \(self.statusCoordinator.appStatus.displayName, privacy: .public)"
@@ -67,6 +69,7 @@ final class AppSessionCoordinator: ObservableObject {
         hotkeyService.stop()
         hotkeyService.start()
         statusCoordinator.updateHotkeyRegistrationStatus(hotkeyService.registrationStatus)
+        appCoordinator.updateSharedAppStatus(statusCoordinator.sharedStatus)
     }
 
     func requestAccessibilityPermission() {
@@ -81,7 +84,7 @@ final class AppSessionCoordinator: ObservableObject {
         settingsCoordinator.updateHotkey(hotkey)
         hotkeyService.updateHotkey(hotkey)
         statusCoordinator.updateHotkeyRegistrationStatus(hotkeyService.registrationStatus)
-        settingsCoordinator.updateHotkeyRegistrationStatus(hotkeyService.registrationStatus)
+        appCoordinator.updateSharedAppStatus(statusCoordinator.sharedStatus)
     }
 
     func openSettingsWindow() {

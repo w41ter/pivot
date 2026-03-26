@@ -6,7 +6,7 @@ final class AppStatusTests: XCTestCase {
     func testReadyRequiresAuthorizedAccessibilityAndRegisteredHotkey() {
         let coordinator = StatusCoordinator(
             accessibilityStatus: .authorized,
-            hotkeyRegistrationStatus: .registered
+            hotkeyRegistrationStatus: .registered(hotkey: .overlayToggle)
         )
 
         XCTAssertEqual(coordinator.appStatus, .ready)
@@ -16,20 +16,47 @@ final class AppStatusTests: XCTestCase {
     func testAccessibilityMissingTakesPriorityOverHotkeyAvailability() {
         let coordinator = StatusCoordinator(
             accessibilityStatus: .denied,
-            hotkeyRegistrationStatus: .unavailable(message: "busy")
+            hotkeyRegistrationStatus: .unavailable(hotkey: .overlayToggle, reason: "busy")
         )
 
         XCTAssertEqual(coordinator.appStatus, .accessibilityPermissionMissing)
     }
 
     @MainActor
-    func testHotkeyUnavailableIsReflectedWhenPermissionIsAuthorized() {
+    func testInactiveHotkeyIsReflectedWhenPermissionIsAuthorized() {
         let coordinator = StatusCoordinator(
             accessibilityStatus: .authorized,
-            hotkeyRegistrationStatus: .unavailable(message: "conflict")
+            hotkeyRegistrationStatus: .inactive(hotkey: .overlayToggle)
         )
 
-        XCTAssertEqual(coordinator.appStatus, .hotkeyUnavailable)
+        XCTAssertEqual(coordinator.appStatus, .hotkeyInactive)
+    }
+
+    @MainActor
+    func testHotkeyFailureReasonPropagatesIntoSharedAppStatus() {
+        let coordinator = StatusCoordinator(
+            accessibilityStatus: .authorized,
+            hotkeyRegistrationStatus: .inactive(hotkey: .overlayToggle)
+        )
+
+        coordinator.updateHotkeyRegistrationStatus(
+            .unavailable(hotkey: .overlayToggle, reason: "Shortcut is already in use.")
+        )
+
+        XCTAssertEqual(
+            coordinator.sharedStatus,
+            SharedAppStatus(
+                accessibilityStatus: .authorized,
+                hotkeyRegistrationStatus: .unavailable(
+                    hotkey: .overlayToggle,
+                    reason: "Shortcut is already in use."
+                )
+            )
+        )
+        XCTAssertEqual(
+            coordinator.appStatus,
+            .hotkeyUnavailable(reason: "Shortcut is already in use.")
+        )
     }
 
     func testLaunchConfigurationEnablesDebugWindowFromArgumentOrEnvironment() {

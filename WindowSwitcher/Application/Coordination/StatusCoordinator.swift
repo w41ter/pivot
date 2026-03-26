@@ -3,49 +3,35 @@ import Foundation
 
 @MainActor
 final class StatusCoordinator: ObservableObject {
-    @Published private(set) var appStatus: AppStatus
-    @Published private(set) var accessibilityStatus: AccessibilityStatus
-    @Published private(set) var hotkeyRegistrationStatus: GlobalHotkeyRegistrationStatus
+    @Published private(set) var sharedStatus: SharedAppStatus
+
+    var appStatus: AppStatus { sharedStatus.appStatus }
+    var accessibilityStatus: AccessibilityStatus { sharedStatus.accessibilityStatus }
+    var hotkeyRegistrationStatus: GlobalHotkeyRegistrationStatus { sharedStatus.hotkeyRegistrationStatus }
 
     init(
         accessibilityStatus: AccessibilityStatus = .notDetermined,
-        hotkeyRegistrationStatus: GlobalHotkeyRegistrationStatus = .inactive
+        hotkeyRegistrationStatus: GlobalHotkeyRegistrationStatus = .inactive(hotkey: .overlayToggle)
     ) {
-        self.accessibilityStatus = accessibilityStatus
-        self.hotkeyRegistrationStatus = hotkeyRegistrationStatus
-        self.appStatus = Self.deriveAppStatus(
+        self.sharedStatus = SharedAppStatus(
             accessibilityStatus: accessibilityStatus,
             hotkeyRegistrationStatus: hotkeyRegistrationStatus
         )
     }
 
     func updateAccessibilityStatus(_ status: AccessibilityStatus) {
-        accessibilityStatus = status
-        recomputeAppStatus()
+        sharedStatus.accessibilityStatus = status
     }
 
     func updateHotkeyRegistrationStatus(_ status: GlobalHotkeyRegistrationStatus) {
-        hotkeyRegistrationStatus = status
-        recomputeAppStatus()
+        sharedStatus.hotkeyRegistrationStatus = status
     }
 
     static func deriveAppStatus(
         accessibilityStatus: AccessibilityStatus,
         hotkeyRegistrationStatus: GlobalHotkeyRegistrationStatus
     ) -> AppStatus {
-        guard accessibilityStatus == .authorized else {
-            return .accessibilityPermissionMissing
-        }
-
-        guard hotkeyRegistrationStatus.isRegistered else {
-            return .hotkeyUnavailable
-        }
-
-        return .ready
-    }
-
-    private func recomputeAppStatus() {
-        appStatus = Self.deriveAppStatus(
+        SharedAppStatus.deriveAppStatus(
             accessibilityStatus: accessibilityStatus,
             hotkeyRegistrationStatus: hotkeyRegistrationStatus
         )

@@ -43,6 +43,7 @@
 		A0000000000000000000006D /* UserSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000006E /* UserSettings.swift */; };
 		A0000000000000000000006F /* SettingsCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000070 /* SettingsCoordinator.swift */; };
 		A00000000000000000000071 /* SettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000072 /* SettingsStore.swift */; };
+		A00000000000000000000074 /* SharedAppStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000075 /* SharedAppStatus.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -84,6 +85,7 @@
 		A0000000000000000000006E /* UserSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserSettings.swift; sourceTree = "<group>"; };
 		A00000000000000000000070 /* SettingsCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsCoordinator.swift; sourceTree = "<group>"; };
 		A00000000000000000000072 /* SettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsStore.swift; sourceTree = "<group>"; };
+		A00000000000000000000075 /* SharedAppStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedAppStatus.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -222,6 +224,7 @@
 				A00000000000000000000045 /* DiscoveredWindow.swift */,
 				A00000000000000000000066 /* GlobalHotkeyRegistrationStatus.swift */,
 				A00000000000000000000043 /* ScreenDescriptor.swift */,
+				A00000000000000000000075 /* SharedAppStatus.swift */,
 				A0000000000000000000006E /* UserSettings.swift */,
 				A0000000000000000000005C /* UsageHistory.swift */,
 				A00000000000000000000027 /* WindowQuery.swift */,
@@ -398,6 +401,7 @@
 				A0000000000000000000006D /* UserSettings.swift in Sources */,
 				A0000000000000000000006F /* SettingsCoordinator.swift in Sources */,
 				A00000000000000000000071 /* SettingsStore.swift in Sources */,
+				A00000000000000000000074 /* SharedAppStatus.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

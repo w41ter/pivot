@@ -58,12 +58,12 @@ struct SettingsView: View {
 
                 LabeledContent("Registration") {
                     statusBadge(
-                        title: settingsCoordinator.hotkeyRegistrationStatus.displayName,
-                        tint: hotkeyStatusTint(settingsCoordinator.hotkeyRegistrationStatus)
+                        title: statusCoordinator.hotkeyRegistrationStatus.displayName,
+                        tint: hotkeyStatusTint(statusCoordinator.hotkeyRegistrationStatus)
                     )
                 }
 
-                Text(settingsCoordinator.hotkeyRegistrationStatus.guidanceMessage)
+                Text(statusCoordinator.hotkeyRegistrationStatus.guidanceMessage)
                     .foregroundStyle(.secondary)
 
                 Button("Retry Registration") {
@@ -74,12 +74,12 @@ struct SettingsView: View {
             Section("Accessibility") {
                 LabeledContent("Permission") {
                     statusBadge(
-                        title: settingsCoordinator.accessibilityStatus.displayName,
-                        tint: accessibilityStatusTint(settingsCoordinator.accessibilityStatus)
+                        title: statusCoordinator.accessibilityStatus.displayName,
+                        tint: accessibilityStatusTint(statusCoordinator.accessibilityStatus)
                     )
                 }
 
-                Text(settingsCoordinator.accessibilityStatus.guidanceMessage)
+                Text(statusCoordinator.accessibilityStatus.guidanceMessage)
                     .foregroundStyle(.secondary)
 
                 HStack {

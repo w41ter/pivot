@@ -21,6 +21,7 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
 
     var hotkeyDisplayName: String { hotkeyService.hotkey.displayName }
     let launcherViewModel: LauncherViewModel
+    private(set) var sharedAppStatus: SharedAppStatus
 
     private let overlayPresenter: OverlayPresenting
     private let permissionService: PermissionChecking
@@ -53,11 +54,16 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
         self.metadataResolver = metadataResolver
         self.windowActivationService = windowActivationService
         self.settingsOpener = settingsOpener
+        self.sharedAppStatus = SharedAppStatus(
+            accessibilityStatus: permissionService.accessibilityStatus(),
+            hotkeyRegistrationStatus: hotkeyService.registrationStatus
+        )
 
         let historyStore = InMemoryUsageHistoryStore()
         self.historyStore = historyStore
         self.launcherViewModel = LauncherViewModel(
             initialPermissionState: permissionService.accessibilityStatus(),
+            initialSharedAppStatus: sharedAppStatus,
             searchUseCase: SearchUseCase(historyStore: historyStore),
             permissionStatusProvider: { permissionService.accessibilityStatus() },
             permissionRequester: { permissionService.requestAccessibilityPermission() },
@@ -81,6 +87,11 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
 
         self.accessibilityStatus = permissionService.accessibilityStatus()
         self.launcherState = launcherViewModel.state
+    }
+
+    func updateSharedAppStatus(_ sharedAppStatus: SharedAppStatus) {
+        self.sharedAppStatus = sharedAppStatus
+        launcherViewModel.updateSharedAppStatus(sharedAppStatus)
     }
 
     func start() {

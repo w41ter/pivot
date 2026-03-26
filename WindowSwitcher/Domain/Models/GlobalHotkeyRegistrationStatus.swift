@@ -1,9 +1,24 @@
 import Foundation
 
 enum GlobalHotkeyRegistrationStatus: Equatable {
-    case inactive
-    case registered
-    case unavailable(message: String)
+    case inactive(hotkey: GlobalHotkey)
+    case registered(hotkey: GlobalHotkey)
+    case unavailable(hotkey: GlobalHotkey, reason: String)
+
+    var hotkey: GlobalHotkey {
+        switch self {
+        case .inactive(let hotkey), .registered(let hotkey), .unavailable(let hotkey, _):
+            hotkey
+        }
+    }
+
+    var failureReason: String? {
+        if case .unavailable(_, let reason) = self {
+            reason
+        } else {
+            nil
+        }
+    }
 
     var displayName: String {
         switch self {
@@ -18,12 +33,12 @@ enum GlobalHotkeyRegistrationStatus: Equatable {
 
     var guidanceMessage: String {
         switch self {
-        case .inactive:
-            "Global hotkey registration has not started yet."
-        case .registered:
-            "The global hotkey is registered and ready."
-        case .unavailable(let message):
-            message
+        case .inactive(let hotkey):
+            "Global hotkey registration for \(hotkey.displayName) has not started yet."
+        case .registered(let hotkey):
+            "The global hotkey \(hotkey.displayName) is registered and ready."
+        case .unavailable(_, let reason):
+            reason
         }
     }
 
