@@ -83,6 +83,7 @@ struct CommandSuggestion: Equatable, Identifiable {
     let id: String
     let command: String
     let summary: String
+    let completion: String
     let action: LauncherCommandAction
 }
 

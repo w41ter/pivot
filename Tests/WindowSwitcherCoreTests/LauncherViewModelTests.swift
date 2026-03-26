@@ -54,13 +54,34 @@ final class LauncherViewModelTests: XCTestCase {
     }
 
     @MainActor
-    func testSlashInputCanEnterCommandSuggestionsMode() {
+    func testSlashInputShowsCommandSuggestions() {
         let viewModel = LauncherViewModel(
             initialPermissionState: .authorized,
             permissionStatusProvider: { .authorized }
         )
 
-        viewModel.onInputChanged("/set")
+        viewModel.onInputChanged("/")
+
+        XCTAssertEqual(viewModel.state.mode, .commandSuggestions)
+        XCTAssertEqual(viewModel.state.items.count, 2)
+        XCTAssertEqual(viewModel.state.selectedIndex, 0)
+
+        guard case let .command(command) = viewModel.state.items[0] else {
+            return XCTFail("Expected command suggestion item")
+        }
+
+        XCTAssertEqual(command.command, "/win")
+        XCTAssertFalse(command.summary.isEmpty)
+    }
+
+    @MainActor
+    func testPartialCommandFiltersSuggestions() {
+        let viewModel = LauncherViewModel(
+            initialPermissionState: .authorized,
+            permissionStatusProvider: { .authorized }
+        )
+
+        viewModel.onInputChanged("/w")
 
         XCTAssertEqual(viewModel.state.mode, .commandSuggestions)
         XCTAssertEqual(viewModel.state.items.count, 1)
@@ -69,7 +90,88 @@ final class LauncherViewModelTests: XCTestCase {
             return XCTFail("Expected command suggestion item")
         }
 
+        XCTAssertEqual(command.command, "/win")
+    }
+
+    @MainActor
+    func testTabCompletesHighlightedCommand() {
+        let viewModel = LauncherViewModel(
+            initialPermissionState: .authorized,
+            permissionStatusProvider: { .authorized }
+        )
+
+        viewModel.onInputChanged("/w")
+        viewModel.handleTab()
+
+        XCTAssertEqual(viewModel.state.inputText, "/win ")
+        XCTAssertEqual(viewModel.state.mode, .windowResults)
+    }
+
+    @MainActor
+    func testTabReturnsToResultNavigationAfterCommandCompletion() {
+        let viewModel = LauncherViewModel(
+            windows: [
+                makeWindow(id: "1", appName: "Feishu", title: "Chat"),
+                makeWindow(id: "2", appName: "Finder", title: "Documents")
+            ],
+            initialPermissionState: .authorized,
+            permissionStatusProvider: { .authorized }
+        )
+
+        viewModel.onInputChanged("/win f")
+        XCTAssertEqual(viewModel.state.mode, .windowResults)
+        XCTAssertEqual(viewModel.state.selectedIndex, 0)
+
+        viewModel.handleTab()
+
+        XCTAssertEqual(viewModel.state.selectedIndex, 1)
+    }
+
+    @MainActor
+    func testConfirmSelectionOpensSettingsForHighlightedCommand() async {
+        var openSettingsCount = 0
+        let viewModel = LauncherViewModel(
+            initialPermissionState: .authorized,
+            permissionStatusProvider: { .authorized },
+            settingsOpener: { openSettingsCount += 1 }
+        )
+
+        viewModel.onInputChanged("/")
+        viewModel.moveSelectionDown()
+
+        guard case let .command(command) = viewModel.state.items[viewModel.state.selectedIndex ?? 0] else {
+            return XCTFail("Expected command suggestion item")
+        }
+
         XCTAssertEqual(command.command, "/settings")
+
+        await viewModel.confirmSelection()
+
+        XCTAssertEqual(openSettingsCount, 1)
+        XCTAssertEqual(viewModel.state, .hidden)
+    }
+
+    @MainActor
+    func testUnknownCommandDoesNotFallBackToWindowSearch() async {
+        var activatedWindowIDs: [String] = []
+        let viewModel = LauncherViewModel(
+            windows: [makeWindow(id: "1", appName: "Xcode", title: "Workspace")],
+            initialPermissionState: .authorized,
+            permissionStatusProvider: { .authorized },
+            windowActivator: { window in
+                activatedWindowIDs.append(window.id.rawValue)
+            }
+        )
+
+        viewModel.onInputChanged("/xxx")
+
+        XCTAssertEqual(viewModel.state.mode, .commandSuggestions)
+        XCTAssertTrue(viewModel.state.items.isEmpty)
+        XCTAssertEqual(viewModel.state.message?.text, "No command suggestions match /xxx.")
+
+        await viewModel.confirmSelection()
+
+        XCTAssertTrue(activatedWindowIDs.isEmpty)
     }
 
     @MainActor

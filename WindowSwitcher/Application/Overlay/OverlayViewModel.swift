@@ -223,7 +223,17 @@ final class LauncherViewModel: LauncherViewModeling {
     }
 
     func handleTab() {
-        // Reserved for command completion / context-sensitive tab behavior.
+        guard state.isVisible else { return }
+
+        if state.mode == .commandSuggestions,
+           let selectedIndex = state.selectedIndex,
+           state.items.indices.contains(selectedIndex),
+           case let .command(command) = state.items[selectedIndex] {
+            complete(command: command)
+            return
+        }
+
+        moveSelectionDown()
     }
 
     func updateSharedAppStatus(_ sharedAppStatus: SharedAppStatus) {
@@ -238,24 +248,21 @@ final class LauncherViewModel: LauncherViewModeling {
 
     private func apply(command: CommandSuggestion) {
         switch command.action {
-        case let .completeInput(replacement):
-            rebuildState(
-                inputText: replacement,
-                permissionState: permissionStatusProvider(),
-                messageOverride: nil,
-                isLoading: false
-            )
+        case .completeInput:
+            complete(command: command)
         case .openSettings:
-            rebuildState(
-                inputText: state.inputText,
-                permissionState: permissionStatusProvider(),
-                messageOverride: LauncherMessage(
-                    kind: .info,
-                    text: "Settings navigation is not wired yet."
-                ),
-                isLoading: false
-            )
+            settingsOpener()
+            dismiss()
         }
+    }
+
+    private func complete(command: CommandSuggestion) {
+        rebuildState(
+            inputText: command.completion,
+            permissionState: permissionStatusProvider(),
+            messageOverride: nil,
+            isLoading: false
+        )
     }
 
     private func updateSelection(_ selectedIndex: Int) {
@@ -363,7 +370,11 @@ final class LauncherViewModel: LauncherViewModeling {
         }
 
         if query.isValid == false {
-            return LauncherMessage(kind: .error, text: "Command parsing is reserved for a later task.")
+            if case let .unknown(command) = query.command {
+                return LauncherMessage(kind: .error, text: "Unknown command: \(command)")
+            }
+
+            return LauncherMessage(kind: .error, text: "Invalid command input.")
         }
 
         guard resultCount == 0 else { return nil }
@@ -395,12 +406,14 @@ final class LauncherViewModel: LauncherViewModeling {
                 id: "win",
                 command: "/win",
                 summary: "Switch back to window search mode.",
+                completion: "/win ",
                 action: .completeInput(replacement: "/win ")
             ),
             CommandSuggestion(
                 id: "settings",
                 command: "/settings",
-                summary: "Reserved settings entry point.",
+                summary: "Open the settings window.",
+                completion: "/settings",
                 action: .openSettings
             )
         ]

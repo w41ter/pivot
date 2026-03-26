@@ -9,50 +9,38 @@ struct QueryParser: QueryParsing {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
 
         if trimmed.isEmpty {
-            return WindowQuery(
-                command: .win,
-                terms: [],
-                app: nil,
-                title: nil,
-                screen: nil,
-                isValid: true,
-                raw: raw
-            )
+            return Self.makeQuery(command: .win, raw: raw)
         }
 
-        if trimmed == QueryCommand.settings.rawValue {
-            return WindowQuery(
+        if trimmed.hasPrefix("/") == false {
+            return Self.parseWinQuery(commandInput: trimmed, raw: raw)
+        }
+
+        let commandToken = trimmed
+            .split(maxSplits: 1, whereSeparator: \.isWhitespace)
+            .first
+            .map(String.init) ?? trimmed
+
+        switch commandToken.lowercased() {
+        case QueryCommand.settings.rawValue:
+            return Self.makeQuery(
                 command: .settings,
-                terms: [],
-                app: nil,
-                title: nil,
-                screen: nil,
-                isValid: true,
-                raw: raw
+                raw: raw,
+                isValid: trimmed == commandToken
+            )
+        case QueryCommand.win.rawValue:
+            let commandInput = String(trimmed.dropFirst(commandToken.count))
+            return Self.parseWinQuery(commandInput: commandInput, raw: raw)
+        default:
+            return Self.makeQuery(
+                command: .unknown(commandToken.lowercased()),
+                raw: raw,
+                isValid: false
             )
         }
+    }
 
-        // MVP usability rule from the design doc:
-        // bare input is treated as equivalent to `/win <input>`.
-        let commandInput: String
-        if trimmed.hasPrefix("/") {
-            guard trimmed == QueryCommand.win.rawValue || trimmed.hasPrefix(QueryCommand.win.rawValue + " ") else {
-                return WindowQuery(
-                    command: .win,
-                    terms: [],
-                    app: nil,
-                    title: nil,
-                    screen: nil,
-                    isValid: false,
-                    raw: raw
-                )
-            }
-
-            commandInput = String(trimmed.dropFirst(QueryCommand.win.rawValue.count))
-        } else {
-            commandInput = trimmed
-        }
-
+    private static func parseWinQuery(commandInput: String, raw: String) -> WindowQuery {
         let tokens = commandInput
             .split(whereSeparator: \.isWhitespace)
             .map(String.init)
@@ -89,13 +77,32 @@ struct QueryParser: QueryParsing {
             }
         }
 
-        return WindowQuery(
+        return makeQuery(
             command: .win,
             terms: terms,
             app: app,
             title: title,
             screen: screen,
-            isValid: true,
+            raw: raw
+        )
+    }
+
+    private static func makeQuery(
+        command: QueryCommand,
+        terms: [String] = [],
+        app: String? = nil,
+        title: String? = nil,
+        screen: String? = nil,
+        raw: String,
+        isValid: Bool = true
+    ) -> WindowQuery {
+        WindowQuery(
+            command: command,
+            terms: terms,
+            app: app,
+            title: title,
+            screen: screen,
+            isValid: isValid,
             raw: raw
         )
     }

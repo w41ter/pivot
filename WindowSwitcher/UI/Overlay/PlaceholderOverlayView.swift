@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct CompactLauncherView: View {
@@ -27,6 +28,12 @@ struct CompactLauncherView: View {
                 .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
         )
         .shadow(color: .black.opacity(0.16), radius: 30, y: 18)
+        .background(
+            LauncherKeyboardMonitor(
+                isEnabled: isInputFocused && viewModel.state.isVisible,
+                onTab: { viewModel.handleTab() }
+            )
+        )
         .onAppear {
             viewModel.onAppear()
             DispatchQueue.main.async {
@@ -251,4 +258,72 @@ struct CompactLauncherView: View {
 
         return Color.white.opacity(0.12)
     }
+}
+
+private struct LauncherKeyboardMonitor: NSViewRepresentable {
+    let isEnabled: Bool
+    let onTab: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onTab: onTab)
+    }
+
+    func makeNSView(context: Context) -> MonitorView {
+        let view = MonitorView()
+        context.coordinator.hostView = view
+        context.coordinator.installMonitorIfNeeded()
+        return view
+    }
+
+    func updateNSView(_ nsView: MonitorView, context: Context) {
+        context.coordinator.hostView = nsView
+        context.coordinator.isEnabled = isEnabled
+        context.coordinator.onTab = onTab
+        context.coordinator.installMonitorIfNeeded()
+    }
+
+    static func dismantleNSView(_ nsView: MonitorView, coordinator: Coordinator) {
+        coordinator.removeMonitor()
+    }
+
+    final class Coordinator {
+        weak var hostView: NSView?
+        var isEnabled = false
+        var onTab: () -> Void
+
+        private var localMonitor: Any?
+
+        init(onTab: @escaping () -> Void) {
+            self.onTab = onTab
+        }
+
+        func installMonitorIfNeeded() {
+            guard localMonitor == nil else { return }
+
+            localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
+                self?.handle(event) ?? event
+            }
+        }
+
+        func removeMonitor() {
+            guard let localMonitor else { return }
+            NSEvent.removeMonitor(localMonitor)
+            self.localMonitor = nil
+        }
+
+        private func handle(_ event: NSEvent) -> NSEvent? {
+            guard isEnabled else { return event }
+            guard event.keyCode == 48 else { return event }
+            guard event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty else { return event }
+            guard let hostView, event.window === hostView.window else { return event }
+
+            let firstResponder = hostView.window?.firstResponder
+            guard firstResponder is NSTextView else { return event }
+
+            onTab()
+            return nil
+        }
+    }
+
+    final class MonitorView: NSView {}
 }

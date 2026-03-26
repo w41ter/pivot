@@ -24,6 +24,7 @@ final class QueryParserTests: XCTestCase {
 
         XCTAssertFalse(query.isValid)
         XCTAssertEqual(query.terms, [])
+        XCTAssertEqual(query.command, .unknown("/tab"))
     }
 
     func testSettingsCommandParsesAsActionCommand() {
@@ -32,5 +33,12 @@ final class QueryParserTests: XCTestCase {
         XCTAssertEqual(query.command, .settings)
         XCTAssertTrue(query.isValid)
         XCTAssertTrue(query.opensSettings)
+    }
+
+    func testSettingsCommandRejectsUnexpectedArguments() {
+        let query = QueryParser().parse("/settings extra")
+
+        XCTAssertEqual(query.command, .settings)
+        XCTAssertFalse(query.isValid)
     }
 }
