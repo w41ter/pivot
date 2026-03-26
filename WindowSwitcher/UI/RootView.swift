@@ -19,7 +19,7 @@ struct RootView: View {
             Text("Milestone 2 search is wired with live filtering, ranked results, and keyboard-first activation.")
                 .foregroundStyle(.secondary)
 
-            Text("Global shortcut: `Option+Space`")
+            Text("Global shortcut: `\(appCoordinator.hotkeyDisplayName)`")
                 .font(.headline)
 
             GroupBox("Current State") {
@@ -51,6 +51,7 @@ struct RootView: View {
                 PlaceholderOverlayView(
                     viewModel: overlayViewModel,
                     onRefreshSnapshot: appCoordinator.refreshDiscoveredWindows,
+                    onOpenSettings: appCoordinator.openSettingsWindow,
                     onRequestAccessibilityPermission: appCoordinator.requestAccessibilityPermission,
                     onRefreshAccessibilityStatus: appCoordinator.refreshAccessibilityStatus
                 )

@@ -8,6 +8,7 @@ struct WindowSwitcherApp: App {
 
     init() {
         let launchConfiguration = AppLaunchConfiguration()
+        let settingsStore = UserDefaultsSettingsStore()
         let overlayWindowController = OverlayWindowController()
         let permissionService = AccessibilityPermissionService()
         let hotkeyService = GlobalHotkeyService()
@@ -15,6 +16,10 @@ struct WindowSwitcherApp: App {
         let windowDiscoveryService = AXWindowDiscoveryService()
         let metadataResolver = WindowMetadataResolver(screenService: screenService)
         let windowActivationService = AXWindowActivationService()
+        let openSettingsWindow: @MainActor () -> Void = {
+            NSApp.activate(ignoringOtherApps: true)
+            NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+        }
         let coordinator = AppCoordinator(
             overlayPresenter: overlayWindowController,
             permissionService: permissionService,
@@ -22,11 +27,14 @@ struct WindowSwitcherApp: App {
             screenService: screenService,
             windowDiscoveryService: windowDiscoveryService,
             metadataResolver: metadataResolver,
-            windowActivationService: windowActivationService
+            windowActivationService: windowActivationService,
+            settingsOpener: openSettingsWindow
         )
         let sessionCoordinator = AppSessionCoordinator(
             appCoordinator: coordinator,
             hotkeyService: hotkeyService,
+            settingsStore: settingsStore,
+            settingsWindowOpener: openSettingsWindow,
             launchConfiguration: launchConfiguration
         )
         _appSessionCoordinator = StateObject(wrappedValue: sessionCoordinator)
@@ -76,8 +84,8 @@ private struct AppMenuBarContent: View {
 
             Divider()
 
-            SettingsLink {
-                Text("Settings")
+            Button("Settings") {
+                appSessionCoordinator.openSettingsWindow()
             }
 
             Button("Quit") {

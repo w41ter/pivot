@@ -1,18 +1,6 @@
 import Carbon.HIToolbox
 import Foundation
 
-struct GlobalHotkey: Equatable {
-    let keyCode: UInt32
-    let modifiers: UInt32
-    let displayName: String
-
-    static let overlayToggle = GlobalHotkey(
-        keyCode: UInt32(kVK_Space),
-        modifiers: UInt32(optionKey),
-        displayName: "Option+Space"
-    )
-}
-
 protocol GlobalHotkeyListening: AnyObject {
     var hotkey: GlobalHotkey { get }
     var registrationStatus: GlobalHotkeyRegistrationStatus { get }
@@ -20,12 +8,13 @@ protocol GlobalHotkeyListening: AnyObject {
     func setRegistrationStatusHandler(_ handler: @escaping @MainActor (GlobalHotkeyRegistrationStatus) -> Void)
     func start()
     func stop()
+    func updateHotkey(_ hotkey: GlobalHotkey)
 }
 
 final class GlobalHotkeyService: GlobalHotkeyListening {
     private static let hotKeySignature = fourCharCode("WSHK")
 
-    let hotkey: GlobalHotkey
+    private(set) var hotkey: GlobalHotkey
 
     private let hotKeyID = UInt32(1)
     private var eventHandlerRef: EventHandlerRef?
@@ -66,6 +55,50 @@ final class GlobalHotkeyService: GlobalHotkeyListening {
 
     func start() {
         guard isStarted == false else { return }
+        isStarted = true
+
+        guard installEventHandlerIfNeeded() else { return }
+        registerCurrentHotkey()
+    }
+
+    func stop() {
+        guard isStarted else { return }
+
+        unregisterCurrentHotkey()
+
+        if let eventHandlerRef {
+            RemoveEventHandler(eventHandlerRef)
+            self.eventHandlerRef = nil
+        }
+
+        isStarted = false
+        registrationStatus = .inactive
+        AppLogger.platform.notice(
+            "Unregistered global hotkey \(self.hotkey.displayName, privacy: .public)"
+        )
+    }
+
+    func updateHotkey(_ hotkey: GlobalHotkey) {
+        let previousHotkey = self.hotkey
+        guard previousHotkey != hotkey else { return }
+
+        self.hotkey = hotkey
+        AppLogger.platform.notice(
+            """
+            Updating global hotkey from \(previousHotkey.displayName, privacy: .public) \
+            to \(hotkey.displayName, privacy: .public)
+            """
+        )
+
+        guard isStarted else { return }
+        guard installEventHandlerIfNeeded() else { return }
+
+        unregisterCurrentHotkey()
+        registerCurrentHotkey()
+    }
+
+    private func installEventHandlerIfNeeded() -> Bool {
+        guard eventHandlerRef == nil else { return true }
 
         let eventSpec = EventTypeSpec(
             eventClass: OSType(kEventClassKeyboard),
@@ -87,14 +120,21 @@ final class GlobalHotkeyService: GlobalHotkeyListening {
         )
 
         guard installStatus == noErr else {
+            isStarted = false
             registrationStatus = .unavailable(
                 message: "The hotkey event handler could not be installed (Carbon status \(installStatus))."
             )
             AppLogger.platform.error(
                 "Failed to install global hotkey event handler with status \(installStatus, privacy: .public)"
             )
-            return
+            return false
         }
+
+        return true
+    }
+
+    private func registerCurrentHotkey() {
+        unregisterCurrentHotkey()
 
         let carbonHotKeyID = EventHotKeyID(
             signature: Self.hotKeySignature,
@@ -102,7 +142,7 @@ final class GlobalHotkeyService: GlobalHotkeyListening {
         )
         let registerStatus = RegisterEventHotKey(
             hotkey.keyCode,
-            hotkey.modifiers,
+            hotkey.carbonModifiers,
             carbonHotKeyID,
             GetEventDispatcherTarget(),
             0,
@@ -110,11 +150,6 @@ final class GlobalHotkeyService: GlobalHotkeyListening {
         )
 
         guard registerStatus == noErr else {
-            if let eventHandlerRef {
-                RemoveEventHandler(eventHandlerRef)
-                self.eventHandlerRef = nil
-            }
-
             registrationStatus = .unavailable(
                 message: "The global hotkey \(hotkey.displayName) could not be registered (Carbon status \(registerStatus))."
             )
@@ -124,31 +159,16 @@ final class GlobalHotkeyService: GlobalHotkeyListening {
             return
         }
 
-        isStarted = true
         registrationStatus = .registered
         AppLogger.platform.notice(
             "Registered global hotkey \(self.hotkey.displayName, privacy: .public)"
         )
     }
 
-    func stop() {
-        guard isStarted else { return }
-
-        if let eventHotKeyRef {
-            UnregisterEventHotKey(eventHotKeyRef)
-            self.eventHotKeyRef = nil
-        }
-
-        if let eventHandlerRef {
-            RemoveEventHandler(eventHandlerRef)
-            self.eventHandlerRef = nil
-        }
-
-        isStarted = false
-        registrationStatus = .inactive
-        AppLogger.platform.notice(
-            "Unregistered global hotkey \(self.hotkey.displayName, privacy: .public)"
-        )
+    private func unregisterCurrentHotkey() {
+        guard let eventHotKeyRef else { return }
+        UnregisterEventHotKey(eventHotKeyRef)
+        self.eventHotKeyRef = nil
     }
 
     private func handleHotkeyEvent(_ event: EventRef?) {

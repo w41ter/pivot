@@ -6,9 +6,11 @@ import Foundation
 final class AppSessionCoordinator: ObservableObject {
     let appCoordinator: AppCoordinator
     let statusCoordinator: StatusCoordinator
+    let settingsCoordinator: SettingsCoordinator
     let launchConfiguration: AppLaunchConfiguration
 
     private let hotkeyService: GlobalHotkeyListening
+    private let settingsWindowOpener: @MainActor () -> Void
     private var cancellables: Set<AnyCancellable> = []
     private var hasStarted = false
     private var startupHotkeyRetryTask: Task<Void, Never>?
@@ -16,26 +18,36 @@ final class AppSessionCoordinator: ObservableObject {
     init(
         appCoordinator: AppCoordinator,
         hotkeyService: GlobalHotkeyListening,
+        settingsStore: SettingsStoring,
+        settingsWindowOpener: @escaping @MainActor () -> Void,
         launchConfiguration: AppLaunchConfiguration,
         statusCoordinator: StatusCoordinator = StatusCoordinator()
     ) {
         self.appCoordinator = appCoordinator
         self.hotkeyService = hotkeyService
+        self.settingsWindowOpener = settingsWindowOpener
         self.launchConfiguration = launchConfiguration
         self.statusCoordinator = statusCoordinator
+        self.settingsCoordinator = SettingsCoordinator(settingsStore: settingsStore)
+
+        hotkeyService.updateHotkey(settingsCoordinator.settings.hotkey)
 
         appCoordinator.$accessibilityStatus
             .sink { [weak self] status in
                 self?.statusCoordinator.updateAccessibilityStatus(status)
+                self?.settingsCoordinator.updateAccessibilityStatus(status)
             }
             .store(in: &cancellables)
 
         hotkeyService.setRegistrationStatusHandler { [weak self] status in
             self?.statusCoordinator.updateHotkeyRegistrationStatus(status)
+            self?.settingsCoordinator.updateHotkeyRegistrationStatus(status)
         }
 
         statusCoordinator.updateAccessibilityStatus(appCoordinator.accessibilityStatus)
         statusCoordinator.updateHotkeyRegistrationStatus(hotkeyService.registrationStatus)
+        settingsCoordinator.updateAccessibilityStatus(appCoordinator.accessibilityStatus)
+        settingsCoordinator.updateHotkeyRegistrationStatus(hotkeyService.registrationStatus)
     }
 
     func start() {
@@ -65,11 +77,22 @@ final class AppSessionCoordinator: ObservableObject {
         appCoordinator.refreshAccessibilityStatus()
     }
 
+    func updateHotkey(_ hotkey: GlobalHotkey) {
+        settingsCoordinator.updateHotkey(hotkey)
+        hotkeyService.updateHotkey(hotkey)
+        statusCoordinator.updateHotkeyRegistrationStatus(hotkeyService.registrationStatus)
+        settingsCoordinator.updateHotkeyRegistrationStatus(hotkeyService.registrationStatus)
+    }
+
+    func openSettingsWindow() {
+        settingsWindowOpener()
+    }
+
     private func scheduleStartupHotkeyRetryIfNeeded() {
         startupHotkeyRetryTask?.cancel()
         startupHotkeyRetryTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(400))
-            await self?.retryHotkeyRegistrationIfNeeded()
+            self?.retryHotkeyRegistrationIfNeeded()
         }
     }
 }

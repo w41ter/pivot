@@ -40,6 +40,9 @@
 		A00000000000000000000067 /* StatusCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000068 /* StatusCoordinator.swift */; };
 		A00000000000000000000069 /* AppSessionCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000006A /* AppSessionCoordinator.swift */; };
 		A0000000000000000000006B /* AppLaunchConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000006C /* AppLaunchConfiguration.swift */; };
+		A0000000000000000000006D /* UserSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000006E /* UserSettings.swift */; };
+		A0000000000000000000006F /* SettingsCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000070 /* SettingsCoordinator.swift */; };
+		A00000000000000000000071 /* SettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000072 /* SettingsStore.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -78,6 +81,9 @@
 		A00000000000000000000068 /* StatusCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusCoordinator.swift; sourceTree = "<group>"; };
 		A0000000000000000000006A /* AppSessionCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSessionCoordinator.swift; sourceTree = "<group>"; };
 		A0000000000000000000006C /* AppLaunchConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLaunchConfiguration.swift; sourceTree = "<group>"; };
+		A0000000000000000000006E /* UserSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserSettings.swift; sourceTree = "<group>"; };
+		A00000000000000000000070 /* SettingsCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsCoordinator.swift; sourceTree = "<group>"; };
+		A00000000000000000000072 /* SettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsStore.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -164,6 +170,7 @@
 				A0000000000000000000003B /* Accessibility */,
 				A00000000000000000000041 /* Hotkey */,
 				A0000000000000000000003A /* Logging */,
+				A00000000000000000000073 /* Persistence */,
 				A0000000000000000000004A /* Screens */,
 			);
 			path = Platform;
@@ -190,6 +197,7 @@
 			children = (
 				A00000000000000000000024 /* AppCoordinator.swift */,
 				A0000000000000000000006A /* AppSessionCoordinator.swift */,
+				A00000000000000000000070 /* SettingsCoordinator.swift */,
 				A00000000000000000000068 /* StatusCoordinator.swift */,
 				A0000000000000000000004C /* WindowMetadataResolver.swift */,
 			);
@@ -214,6 +222,7 @@
 				A00000000000000000000045 /* DiscoveredWindow.swift */,
 				A00000000000000000000066 /* GlobalHotkeyRegistrationStatus.swift */,
 				A00000000000000000000043 /* ScreenDescriptor.swift */,
+				A0000000000000000000006E /* UserSettings.swift */,
 				A0000000000000000000005C /* UsageHistory.swift */,
 				A00000000000000000000027 /* WindowQuery.swift */,
 				A00000000000000000000028 /* WindowRecord.swift */,
@@ -266,6 +275,14 @@
 				A00000000000000000000047 /* ScreenService.swift */,
 			);
 			path = Screens;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000073 /* Persistence */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000072 /* SettingsStore.swift */,
+			);
+			path = Persistence;
 			sourceTree = "<group>";
 		};
 		A00000000000000000000059 /* Search */ = {
@@ -378,6 +395,9 @@
 				A00000000000000000000067 /* StatusCoordinator.swift in Sources */,
 				A00000000000000000000069 /* AppSessionCoordinator.swift in Sources */,
 				A0000000000000000000006B /* AppLaunchConfiguration.swift in Sources */,
+				A0000000000000000000006D /* UserSettings.swift in Sources */,
+				A0000000000000000000006F /* SettingsCoordinator.swift in Sources */,
+				A00000000000000000000071 /* SettingsStore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

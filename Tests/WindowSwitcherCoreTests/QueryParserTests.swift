@@ -25,4 +25,12 @@ final class QueryParserTests: XCTestCase {
         XCTAssertFalse(query.isValid)
         XCTAssertEqual(query.terms, [])
     }
+
+    func testSettingsCommandParsesAsActionCommand() {
+        let query = QueryParser().parse("/settings")
+
+        XCTAssertEqual(query.command, .settings)
+        XCTAssertTrue(query.isValid)
+        XCTAssertTrue(query.opensSettings)
+    }
 }

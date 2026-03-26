@@ -27,6 +27,7 @@ final class OverlayViewModel: OverlayViewModeling {
     private let searchUseCase: any SearchUsing
     private let permissionStatusProvider: () -> AccessibilityStatus
     private let permissionRequester: () -> Void
+    private let settingsOpener: () -> Void
     private let windowActivator: (WindowRecord) throws -> Void
     private let activationRecorder: (WindowID, String, Date) -> Void
     private let currentDate: () -> Date
@@ -43,6 +44,7 @@ final class OverlayViewModel: OverlayViewModeling {
         searchUseCase: any SearchUsing = SearchUseCase(),
         permissionStatusProvider: @escaping () -> AccessibilityStatus = { .authorized },
         permissionRequester: @escaping () -> Void = {},
+        settingsOpener: @escaping () -> Void = {},
         windowActivator: @escaping (WindowRecord) throws -> Void = { _ in },
         activationRecorder: @escaping (WindowID, String, Date) -> Void = { _, _, _ in },
         currentDate: @escaping () -> Date = Date.init,
@@ -54,6 +56,7 @@ final class OverlayViewModel: OverlayViewModeling {
         self.searchUseCase = searchUseCase
         self.permissionStatusProvider = permissionStatusProvider
         self.permissionRequester = permissionRequester
+        self.settingsOpener = settingsOpener
         self.windowActivator = windowActivator
         self.activationRecorder = activationRecorder
         self.currentDate = currentDate
@@ -129,6 +132,13 @@ final class OverlayViewModel: OverlayViewModeling {
     }
 
     func confirmSelection() async {
+        let query = queryParser.parse(state.queryText)
+        if query.opensSettings {
+            settingsOpener()
+            dismiss()
+            return
+        }
+
         let permissionState = permissionStatusProvider()
         guard permissionState == .authorized else {
             if permissionState == .notDetermined {
@@ -219,7 +229,14 @@ final class OverlayViewModel: OverlayViewModeling {
             ? searchUseCase.search(query: query, in: windows)
             : []
         let selectedIndex = adjustedSelectionIndex(current: state.selectedIndex, count: results.count)
-        let displayError = query.isValid ? errorMessage : "Only the /win command is supported."
+        let displayError: String?
+        if query.opensSettings {
+            displayError = "Press Return to open Settings."
+        } else if query.isValid {
+            displayError = errorMessage
+        } else {
+            displayError = "Only /win and /settings are supported."
+        }
 
         state = OverlayViewState(
             isVisible: true,

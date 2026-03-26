@@ -20,6 +20,18 @@ struct QueryParser: QueryParsing {
             )
         }
 
+        if trimmed == QueryCommand.settings.rawValue {
+            return WindowQuery(
+                command: .settings,
+                terms: [],
+                app: nil,
+                title: nil,
+                screen: nil,
+                isValid: true,
+                raw: raw
+            )
+        }
+
         // MVP usability rule from the design doc:
         // bare input is treated as equivalent to `/win <input>`.
         let commandInput: String

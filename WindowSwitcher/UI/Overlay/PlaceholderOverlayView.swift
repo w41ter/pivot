@@ -3,6 +3,7 @@ import SwiftUI
 struct PlaceholderOverlayView: View {
     @ObservedObject var viewModel: OverlayViewModel
     let onRefreshSnapshot: () -> Void
+    let onOpenSettings: () -> Void
     let onRequestAccessibilityPermission: () -> Void
     let onRefreshAccessibilityStatus: () -> Void
 
@@ -78,6 +79,10 @@ struct PlaceholderOverlayView: View {
                 .font(.callout)
 
             HStack(spacing: 12) {
+                Button("Open Settings") {
+                    onOpenSettings()
+                }
+
                 Button("Request Accessibility Permission") {
                     onRequestAccessibilityPermission()
                 }

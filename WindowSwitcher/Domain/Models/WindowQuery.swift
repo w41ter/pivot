@@ -2,6 +2,7 @@ import Foundation
 
 enum QueryCommand: String, Equatable {
     case win = "/win"
+    case settings = "/settings"
 }
 
 struct WindowQuery: Equatable {
@@ -25,4 +26,5 @@ struct WindowQuery: Equatable {
 
     var rawValue: String { raw }
     var appName: String? { app }
+    var opensSettings: Bool { command == .settings && isValid }
 }
