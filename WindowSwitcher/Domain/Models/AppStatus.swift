@@ -44,4 +44,21 @@ enum AppStatus: Equatable {
             "exclamationmark.triangle"
         }
     }
+
+    var menuBarStatusLine: String {
+        switch self {
+        case .ready:
+            "Status: Ready"
+        case .accessibilityPermissionMissing:
+            "Status: Accessibility Permission Missing"
+        case .hotkeyInactive:
+            "Status: Hotkey Starting"
+        case .hotkeyUnavailable:
+            "Status: Hotkey Unavailable"
+        }
+    }
+
+    var menuBarHint: String {
+        "Window Switcher. \(menuBarStatusLine). \(detailMessage)"
+    }
 }

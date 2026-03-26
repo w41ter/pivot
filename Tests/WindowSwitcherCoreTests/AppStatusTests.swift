@@ -70,4 +70,23 @@ final class AppStatusTests: XCTestCase {
             AppLaunchConfiguration(arguments: ["WindowSwitcher"], environment: [:]).showsDebugWindow
         )
     }
+
+    func testMenuBarHintUsesStableSharedStatusMessaging() {
+        XCTAssertEqual(
+            AppStatus.ready.menuBarStatusLine,
+            "Status: Ready"
+        )
+        XCTAssertEqual(
+            AppStatus.accessibilityPermissionMissing.menuBarStatusLine,
+            "Status: Accessibility Permission Missing"
+        )
+        XCTAssertEqual(
+            AppStatus.hotkeyUnavailable(reason: "Shortcut is already in use.").menuBarStatusLine,
+            "Status: Hotkey Unavailable"
+        )
+        XCTAssertEqual(
+            AppStatus.hotkeyUnavailable(reason: "Shortcut is already in use.").menuBarHint,
+            "Window Switcher. Status: Hotkey Unavailable. Shortcut is already in use."
+        )
+    }
 }

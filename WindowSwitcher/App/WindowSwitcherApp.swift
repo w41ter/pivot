@@ -60,13 +60,23 @@ struct WindowSwitcherApp: App {
 
     @SceneBuilder
     private var menuBarScene: some Scene {
-        MenuBarExtra(
-            "WS",
-            systemImage: appSessionCoordinator.statusCoordinator.appStatus.menuBarSymbolName
-        ) {
+        MenuBarExtra {
             AppMenuBarContent(appSessionCoordinator: appSessionCoordinator)
+        } label: {
+            AppMenuBarLabel(statusCoordinator: appSessionCoordinator.statusCoordinator)
         }
         .menuBarExtraStyle(.menu)
+    }
+}
+
+private struct AppMenuBarLabel: View {
+    @ObservedObject var statusCoordinator: StatusCoordinator
+
+    var body: some View {
+        Image(systemName: statusCoordinator.appStatus.menuBarSymbolName)
+            .help(statusCoordinator.appStatus.menuBarHint)
+            .accessibilityLabel("Window Switcher")
+            .accessibilityValue(statusCoordinator.appStatus.displayName)
     }
 }
 
@@ -75,12 +85,7 @@ private struct AppMenuBarContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(appSessionCoordinator.statusCoordinator.appStatus.displayName)
-                .font(.headline)
-
-            Text(appSessionCoordinator.statusCoordinator.appStatus.detailMessage)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+            statusSummary
 
             Divider()
 
@@ -94,6 +99,23 @@ private struct AppMenuBarContent: View {
             .keyboardShortcut("q")
         }
         .frame(minWidth: 260)
+    }
+
+    private var appStatus: AppStatus {
+        appSessionCoordinator.statusCoordinator.appStatus
+    }
+
+    private var statusSummary: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(appStatus.menuBarStatusLine, systemImage: appStatus.menuBarSymbolName)
+                .font(.headline)
+
+            Text(appStatus.detailMessage)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+        .help(appStatus.menuBarHint)
+        .accessibilityElement(children: .combine)
     }
 }
 
