@@ -2,10 +2,12 @@ import SwiftUI
 
 struct RootView: View {
     @ObservedObject var appCoordinator: AppCoordinator
+    @ObservedObject private var statusCoordinator: StatusCoordinator
     @ObservedObject private var overlayViewModel: OverlayViewModel
 
-    init(appCoordinator: AppCoordinator) {
+    init(appCoordinator: AppCoordinator, statusCoordinator: StatusCoordinator) {
         self.appCoordinator = appCoordinator
+        self.statusCoordinator = statusCoordinator
         self.overlayViewModel = appCoordinator.overlayViewModel
     }
 
@@ -28,6 +30,14 @@ struct RootView: View {
 
                     LabeledContent("Accessibility") {
                         Text(appCoordinator.accessibilityStatus.displayName)
+                    }
+
+                    LabeledContent("Shared Status") {
+                        Text(statusCoordinator.appStatus.displayName)
+                    }
+
+                    LabeledContent("Hotkey") {
+                        Text(statusCoordinator.hotkeyRegistrationStatus.displayName)
                     }
 
                     LabeledContent("Status") {

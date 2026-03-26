@@ -17,12 +17,17 @@ let package = Package(
             name: "WindowSwitcherCore",
             path: ".",
             sources: [
+                "WindowSwitcher/App/AppLaunchConfiguration.swift",
                 "WindowSwitcher/Application/Search/SearchUseCase.swift",
+                "WindowSwitcher/Application/Coordination/StatusCoordinator.swift",
+                "WindowSwitcher/Domain/Models/AppStatus.swift",
+                "WindowSwitcher/Domain/Models/GlobalHotkeyRegistrationStatus.swift",
                 "WindowSwitcher/Domain/Models/ScreenDescriptor.swift",
                 "WindowSwitcher/Domain/Models/UsageHistory.swift",
                 "WindowSwitcher/Domain/Models/WindowQuery.swift",
                 "WindowSwitcher/Domain/Models/WindowRecord.swift",
                 "WindowSwitcher/Domain/Models/WindowSearchResult.swift",
+                "WindowSwitcher/Platform/Accessibility/AccessibilityStatus.swift",
                 "WindowSwitcher/Domain/Search/QueryParser.swift",
                 "WindowSwitcher/Domain/Search/SearchEngine.swift",
                 "WindowSwitcher/Domain/Search/SearchScorer.swift"

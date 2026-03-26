@@ -35,6 +35,11 @@
 		A0000000000000000000005D /* SearchScorer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000005E /* SearchScorer.swift */; };
 		A0000000000000000000005F /* SearchEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000060 /* SearchEngine.swift */; };
 		A00000000000000000000061 /* SearchUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000062 /* SearchUseCase.swift */; };
+		A00000000000000000000063 /* AppStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000064 /* AppStatus.swift */; };
+		A00000000000000000000065 /* GlobalHotkeyRegistrationStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000066 /* GlobalHotkeyRegistrationStatus.swift */; };
+		A00000000000000000000067 /* StatusCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000068 /* StatusCoordinator.swift */; };
+		A00000000000000000000069 /* AppSessionCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000006A /* AppSessionCoordinator.swift */; };
+		A0000000000000000000006B /* AppLaunchConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000006C /* AppLaunchConfiguration.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -68,6 +73,11 @@
 		A0000000000000000000005E /* SearchScorer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchScorer.swift; sourceTree = "<group>"; };
 		A00000000000000000000060 /* SearchEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchEngine.swift; sourceTree = "<group>"; };
 		A00000000000000000000062 /* SearchUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchUseCase.swift; sourceTree = "<group>"; };
+		A00000000000000000000064 /* AppStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStatus.swift; sourceTree = "<group>"; };
+		A00000000000000000000066 /* GlobalHotkeyRegistrationStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalHotkeyRegistrationStatus.swift; sourceTree = "<group>"; };
+		A00000000000000000000068 /* StatusCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusCoordinator.swift; sourceTree = "<group>"; };
+		A0000000000000000000006A /* AppSessionCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSessionCoordinator.swift; sourceTree = "<group>"; };
+		A0000000000000000000006C /* AppLaunchConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLaunchConfiguration.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -113,6 +123,7 @@
 		A00000000000000000000030 /* App */ = {
 			isa = PBXGroup;
 			children = (
+				A0000000000000000000006C /* AppLaunchConfiguration.swift */,
 				A00000000000000000000021 /* WindowSwitcherApp.swift */,
 				A00000000000000000000022 /* SettingsView.swift */,
 			);
@@ -178,6 +189,8 @@
 			isa = PBXGroup;
 			children = (
 				A00000000000000000000024 /* AppCoordinator.swift */,
+				A0000000000000000000006A /* AppSessionCoordinator.swift */,
+				A00000000000000000000068 /* StatusCoordinator.swift */,
 				A0000000000000000000004C /* WindowMetadataResolver.swift */,
 			);
 			path = Coordination;
@@ -197,7 +210,9 @@
 			isa = PBXGroup;
 			children = (
 				A00000000000000000000050 /* ActivationResult.swift */,
+				A00000000000000000000064 /* AppStatus.swift */,
 				A00000000000000000000045 /* DiscoveredWindow.swift */,
+				A00000000000000000000066 /* GlobalHotkeyRegistrationStatus.swift */,
 				A00000000000000000000043 /* ScreenDescriptor.swift */,
 				A0000000000000000000005C /* UsageHistory.swift */,
 				A00000000000000000000027 /* WindowQuery.swift */,
@@ -358,6 +373,11 @@
 				A0000000000000000000005D /* SearchScorer.swift in Sources */,
 				A0000000000000000000005F /* SearchEngine.swift in Sources */,
 				A00000000000000000000061 /* SearchUseCase.swift in Sources */,
+				A00000000000000000000063 /* AppStatus.swift in Sources */,
+				A00000000000000000000065 /* GlobalHotkeyRegistrationStatus.swift in Sources */,
+				A00000000000000000000067 /* StatusCoordinator.swift in Sources */,
+				A00000000000000000000069 /* AppSessionCoordinator.swift in Sources */,
+				A0000000000000000000006B /* AppLaunchConfiguration.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

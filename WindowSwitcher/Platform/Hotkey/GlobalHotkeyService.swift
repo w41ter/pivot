@@ -15,7 +15,9 @@ struct GlobalHotkey: Equatable {
 
 protocol GlobalHotkeyListening: AnyObject {
     var hotkey: GlobalHotkey { get }
+    var registrationStatus: GlobalHotkeyRegistrationStatus { get }
     func setHandler(_ handler: @escaping @MainActor () -> Void)
+    func setRegistrationStatusHandler(_ handler: @escaping @MainActor (GlobalHotkeyRegistrationStatus) -> Void)
     func start()
     func stop()
 }
@@ -29,7 +31,18 @@ final class GlobalHotkeyService: GlobalHotkeyListening {
     private var eventHandlerRef: EventHandlerRef?
     private var eventHotKeyRef: EventHotKeyRef?
     private var handler: (@MainActor () -> Void)?
+    private var registrationStatusHandler: (@MainActor (GlobalHotkeyRegistrationStatus) -> Void)?
     private var isStarted = false
+
+    private(set) var registrationStatus: GlobalHotkeyRegistrationStatus = .inactive {
+        didSet {
+            guard oldValue != registrationStatus else { return }
+
+            Task { @MainActor [registrationStatus, registrationStatusHandler] in
+                registrationStatusHandler?(registrationStatus)
+            }
+        }
+    }
 
     init(hotkey: GlobalHotkey = .overlayToggle) {
         self.hotkey = hotkey
@@ -41,6 +54,14 @@ final class GlobalHotkeyService: GlobalHotkeyListening {
 
     func setHandler(_ handler: @escaping @MainActor () -> Void) {
         self.handler = handler
+    }
+
+    func setRegistrationStatusHandler(_ handler: @escaping @MainActor (GlobalHotkeyRegistrationStatus) -> Void) {
+        registrationStatusHandler = handler
+
+        Task { @MainActor [registrationStatus] in
+            handler(registrationStatus)
+        }
     }
 
     func start() {
@@ -66,6 +87,9 @@ final class GlobalHotkeyService: GlobalHotkeyListening {
         )
 
         guard installStatus == noErr else {
+            registrationStatus = .unavailable(
+                message: "The hotkey event handler could not be installed (Carbon status \(installStatus))."
+            )
             AppLogger.platform.error(
                 "Failed to install global hotkey event handler with status \(installStatus, privacy: .public)"
             )
@@ -91,6 +115,9 @@ final class GlobalHotkeyService: GlobalHotkeyListening {
                 self.eventHandlerRef = nil
             }
 
+            registrationStatus = .unavailable(
+                message: "The global hotkey \(hotkey.displayName) could not be registered (Carbon status \(registerStatus))."
+            )
             AppLogger.platform.error(
                 "Failed to register global hotkey \(self.hotkey.displayName, privacy: .public) with status \(registerStatus, privacy: .public)"
             )
@@ -98,6 +125,7 @@ final class GlobalHotkeyService: GlobalHotkeyListening {
         }
 
         isStarted = true
+        registrationStatus = .registered
         AppLogger.platform.notice(
             "Registered global hotkey \(self.hotkey.displayName, privacy: .public)"
         )
@@ -117,6 +145,7 @@ final class GlobalHotkeyService: GlobalHotkeyListening {
         }
 
         isStarted = false
+        registrationStatus = .inactive
         AppLogger.platform.notice(
             "Unregistered global hotkey \(self.hotkey.displayName, privacy: .public)"
         )
