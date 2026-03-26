@@ -57,6 +57,7 @@ Settings entry points:
 
 - a Settings action in the menu bar item
 - `/settings` from the launcher
+- the standard macOS Settings scene for direct access
 
 ### 3.3 Debug Window Mode
 

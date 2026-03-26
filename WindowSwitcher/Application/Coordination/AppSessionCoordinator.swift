@@ -4,6 +4,12 @@ import Foundation
 
 @MainActor
 final class AppSessionCoordinator: ObservableObject {
+    enum SettingsOpenSource: String {
+        case launcherCommand = "launcher-command"
+        case menuBar = "menu-bar"
+        case external = "external"
+    }
+
     let appCoordinator: AppCoordinator
     let statusCoordinator: StatusCoordinator
     let settingsCoordinator: SettingsCoordinator
@@ -66,6 +72,9 @@ final class AppSessionCoordinator: ObservableObject {
 
     func retryHotkeyRegistrationIfNeeded() {
         guard hotkeyService.registrationStatus.isRegistered == false else { return }
+        AppLogger.coordination.notice(
+            "Retrying hotkey registration for \(self.hotkeyService.hotkey.displayName, privacy: .public)"
+        )
         hotkeyService.stop()
         hotkeyService.start()
         statusCoordinator.updateHotkeyRegistrationStatus(hotkeyService.registrationStatus)
@@ -81,13 +90,19 @@ final class AppSessionCoordinator: ObservableObject {
     }
 
     func updateHotkey(_ hotkey: GlobalHotkey) {
+        AppLogger.coordination.notice(
+            "Applying hotkey update to \(hotkey.displayName, privacy: .public)"
+        )
         settingsCoordinator.updateHotkey(hotkey)
         hotkeyService.updateHotkey(hotkey)
         statusCoordinator.updateHotkeyRegistrationStatus(hotkeyService.registrationStatus)
         appCoordinator.updateSharedAppStatus(statusCoordinator.sharedStatus)
     }
 
-    func openSettingsWindow() {
+    func openSettingsWindow(source: SettingsOpenSource = .external) {
+        AppLogger.coordination.info(
+            "Opening settings window from \(source.rawValue, privacy: .public)"
+        )
         settingsWindowOpener()
     }
 

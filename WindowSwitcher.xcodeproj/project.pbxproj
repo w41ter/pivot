@@ -44,6 +44,8 @@
 		A0000000000000000000006F /* SettingsCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000070 /* SettingsCoordinator.swift */; };
 		A00000000000000000000071 /* SettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000072 /* SettingsStore.swift */; };
 		A00000000000000000000074 /* SharedAppStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000075 /* SharedAppStatus.swift */; };
+		A00000000000000000000076 /* PhoneticEncoding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000077 /* PhoneticEncoding.swift */; };
+		A00000000000000000000078 /* WindowSearchIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000079 /* WindowSearchIndex.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -86,6 +88,8 @@
 		A00000000000000000000070 /* SettingsCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsCoordinator.swift; sourceTree = "<group>"; };
 		A00000000000000000000072 /* SettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsStore.swift; sourceTree = "<group>"; };
 		A00000000000000000000075 /* SharedAppStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedAppStatus.swift; sourceTree = "<group>"; };
+		A00000000000000000000077 /* PhoneticEncoding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneticEncoding.swift; sourceTree = "<group>"; };
+		A00000000000000000000079 /* WindowSearchIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowSearchIndex.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -246,9 +250,11 @@
 		A00000000000000000000053 /* Search */ = {
 			isa = PBXGroup;
 			children = (
+				A00000000000000000000077 /* PhoneticEncoding.swift */,
 				A00000000000000000000052 /* QueryParser.swift */,
 				A00000000000000000000060 /* SearchEngine.swift */,
 				A0000000000000000000005E /* SearchScorer.swift */,
+				A00000000000000000000079 /* WindowSearchIndex.swift */,
 			);
 			path = Search;
 			sourceTree = "<group>";
@@ -390,8 +396,10 @@
 				A00000000000000000000051 /* QueryParser.swift in Sources */,
 				A00000000000000000000054 /* OverlayViewModel.swift in Sources */,
 				A0000000000000000000005B /* UsageHistory.swift in Sources */,
+				A00000000000000000000076 /* PhoneticEncoding.swift in Sources */,
 				A0000000000000000000005D /* SearchScorer.swift in Sources */,
 				A0000000000000000000005F /* SearchEngine.swift in Sources */,
+				A00000000000000000000078 /* WindowSearchIndex.swift in Sources */,
 				A00000000000000000000061 /* SearchUseCase.swift in Sources */,
 				A00000000000000000000063 /* AppStatus.swift in Sources */,
 				A00000000000000000000065 /* GlobalHotkeyRegistrationStatus.swift in Sources */,

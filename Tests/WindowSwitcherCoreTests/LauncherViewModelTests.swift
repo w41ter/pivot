@@ -108,6 +108,24 @@ final class LauncherViewModelTests: XCTestCase {
     }
 
     @MainActor
+    func testTabCompletesSettingsCommandWithoutExecutingIt() {
+        var openSettingsCount = 0
+        let viewModel = LauncherViewModel(
+            initialPermissionState: .authorized,
+            permissionStatusProvider: { .authorized },
+            settingsOpener: { openSettingsCount += 1 }
+        )
+
+        viewModel.onInputChanged("/s")
+        viewModel.handleTab()
+
+        XCTAssertEqual(openSettingsCount, 0)
+        XCTAssertEqual(viewModel.state.inputText, "/settings")
+        XCTAssertEqual(viewModel.state.mode, .commandSuggestions)
+        XCTAssertEqual(viewModel.state.selectedIndex, 0)
+    }
+
+    @MainActor
     func testTabReturnsToResultNavigationAfterCommandCompletion() {
         let viewModel = LauncherViewModel(
             windows: [
@@ -175,6 +193,26 @@ final class LauncherViewModelTests: XCTestCase {
     }
 
     @MainActor
+    func testEnterWithNoSelectionDoesNothingForEmptyResults() async {
+        var activatedWindowIDs: [String] = []
+        let viewModel = LauncherViewModel(
+            windows: [makeWindow(id: "1", appName: "Xcode", title: "Workspace")],
+            initialPermissionState: .authorized,
+            permissionStatusProvider: { .authorized },
+            windowActivator: { window in
+                activatedWindowIDs.append(window.id.rawValue)
+            }
+        )
+
+        viewModel.onInputChanged("terminal")
+        await viewModel.confirmSelection()
+
+        XCTAssertTrue(activatedWindowIDs.isEmpty)
+        XCTAssertEqual(viewModel.state.message?.kind, .emptyResults)
+        XCTAssertEqual(viewModel.state.message?.text, "No switchable windows match the current input.")
+    }
+
+    @MainActor
     func testSharedAppStatusUpdatePropagatesHotkeyFailureIntoLauncherState() {
         let viewModel = LauncherViewModel(
             initialPermissionState: .authorized,
@@ -195,6 +233,33 @@ final class LauncherViewModelTests: XCTestCase {
             viewModel.state.appStatus,
             .hotkeyUnavailable(reason: "Shortcut is already in use.")
         )
+    }
+
+    @MainActor
+    func testHotkeyUnavailableStateDoesNotReplaceNoResultsMessage() {
+        let viewModel = LauncherViewModel(
+            windows: [makeWindow(id: "1", appName: "Xcode", title: "Workspace")],
+            initialPermissionState: .authorized,
+            permissionStatusProvider: { .authorized }
+        )
+
+        viewModel.updateSharedAppStatus(
+            SharedAppStatus(
+                accessibilityStatus: .authorized,
+                hotkeyRegistrationStatus: .unavailable(
+                    hotkey: .overlayToggle,
+                    reason: "Shortcut is already in use."
+                )
+            )
+        )
+        viewModel.onInputChanged("terminal")
+
+        XCTAssertEqual(
+            viewModel.state.appStatus,
+            .hotkeyUnavailable(reason: "Shortcut is already in use.")
+        )
+        XCTAssertEqual(viewModel.state.message?.kind, .emptyResults)
+        XCTAssertEqual(viewModel.state.message?.text, "No switchable windows match the current input.")
     }
 
     @MainActor

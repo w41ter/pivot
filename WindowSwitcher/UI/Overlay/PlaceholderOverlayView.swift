@@ -19,6 +19,10 @@ struct CompactLauncherView: View {
             } else if let message = viewModel.state.inlineStatusMessage {
                 inlineMessage(message)
             }
+
+            if let status = sharedStatusMessage {
+                sharedStatusBanner(status)
+            }
         }
         .padding(18)
         .frame(width: 520)
@@ -168,6 +172,35 @@ struct CompactLauncherView: View {
         )
     }
 
+    private func sharedStatusBanner(_ status: SharedLauncherStatusMessage) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: status.symbolName)
+                .foregroundStyle(status.tint)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(viewModel.state.appStatus.displayName)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.primary)
+
+                Text(status.text)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(status.tint.opacity(0.10))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(status.tint.opacity(0.22), lineWidth: 1)
+        )
+    }
+
     private func rowView(for item: LauncherListItem, isSelected: Bool) -> some View {
         HStack(spacing: 12) {
             Image(systemName: itemSymbol(for: item))
@@ -258,6 +291,31 @@ struct CompactLauncherView: View {
 
         return Color.white.opacity(0.12)
     }
+
+    private var sharedStatusMessage: SharedLauncherStatusMessage? {
+        switch viewModel.state.appStatus {
+        case .ready, .accessibilityPermissionMissing:
+            return nil
+        case .hotkeyInactive:
+            return SharedLauncherStatusMessage(
+                symbolName: "clock.badge.exclamationmark",
+                tint: .secondary,
+                text: viewModel.state.appStatus.detailMessage
+            )
+        case .hotkeyUnavailable:
+            return SharedLauncherStatusMessage(
+                symbolName: "exclamationmark.triangle",
+                tint: .orange,
+                text: viewModel.state.appStatus.detailMessage
+            )
+        }
+    }
+}
+
+private struct SharedLauncherStatusMessage {
+    let symbolName: String
+    let tint: Color
+    let text: String
 }
 
 private struct LauncherKeyboardMonitor: NSViewRepresentable {
@@ -286,6 +344,7 @@ private struct LauncherKeyboardMonitor: NSViewRepresentable {
         coordinator.removeMonitor()
     }
 
+    @MainActor
     final class Coordinator {
         weak var hostView: NSView?
         var isEnabled = false

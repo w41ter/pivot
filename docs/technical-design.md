@@ -239,6 +239,7 @@ Responsibilities:
 - expose Accessibility status
 - expose hotkey registration health
 - trigger permission request flow
+- open the same Settings scene whether invoked from menu bar, launcher command, or direct scene access
 - surface developer-only settings when debug mode is enabled
 
 ### 6.1.4 StatusCoordinator

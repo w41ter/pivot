@@ -20,6 +20,7 @@ struct WindowSwitcherApp: App {
             NSApp.activate(ignoringOtherApps: true)
             NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
         }
+        var routeSettingsWindow: (@MainActor (AppSessionCoordinator.SettingsOpenSource) -> Void)?
         let coordinator = AppCoordinator(
             overlayPresenter: overlayWindowController,
             permissionService: permissionService,
@@ -28,7 +29,9 @@ struct WindowSwitcherApp: App {
             windowDiscoveryService: windowDiscoveryService,
             metadataResolver: metadataResolver,
             windowActivationService: windowActivationService,
-            settingsOpener: openSettingsWindow
+            settingsOpener: {
+                routeSettingsWindow?(.launcherCommand)
+            }
         )
         let sessionCoordinator = AppSessionCoordinator(
             appCoordinator: coordinator,
@@ -37,6 +40,9 @@ struct WindowSwitcherApp: App {
             settingsWindowOpener: openSettingsWindow,
             launchConfiguration: launchConfiguration
         )
+        routeSettingsWindow = { source in
+            sessionCoordinator.openSettingsWindow(source: source)
+        }
         _appSessionCoordinator = StateObject(wrappedValue: sessionCoordinator)
         appDelegate.activationPolicy = launchConfiguration.showsDebugWindow ? .regular : .accessory
         appDelegate.debugWindowController = DebugWindowController(
@@ -90,7 +96,7 @@ private struct AppMenuBarContent: View {
             Divider()
 
             Button("Settings") {
-                appSessionCoordinator.openSettingsWindow()
+                appSessionCoordinator.openSettingsWindow(source: .menuBar)
             }
 
             Button("Quit") {

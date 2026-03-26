@@ -67,7 +67,7 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
 
                 Button("Retry Registration") {
-                    appSessionCoordinator.updateHotkey(settingsCoordinator.settings.hotkey)
+                    appSessionCoordinator.retryHotkeyRegistrationIfNeeded()
                 }
             }
 
@@ -125,6 +125,9 @@ struct SettingsView: View {
         .onChange(of: includesCommand) { _, _ in
             applyHotkeyChange()
         }
+        .onReceive(settingsCoordinator.$settings) { settings in
+            syncEditorState(with: settings.hotkey)
+        }
     }
 
     private var composedModifiers: HotkeyModifiers {
@@ -156,6 +159,14 @@ struct SettingsView: View {
                 modifiers: composedModifiers
             )
         )
+    }
+
+    private func syncEditorState(with hotkey: GlobalHotkey) {
+        selectedKey = hotkey.key
+        includesControl = hotkey.modifiers.contains(.control)
+        includesOption = hotkey.modifiers.contains(.option)
+        includesShift = hotkey.modifiers.contains(.shift)
+        includesCommand = hotkey.modifiers.contains(.command)
     }
 
     private func statusBadge(title: String, tint: Color) -> some View {
