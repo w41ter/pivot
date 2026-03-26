@@ -2,22 +2,23 @@ import Combine
 import Foundation
 
 @MainActor
-protocol OverlayViewModeling: ObservableObject {
-    var state: OverlayViewState { get }
+protocol LauncherViewModeling: ObservableObject {
+    var state: LauncherState { get }
     func onAppear()
-    func present(windows: [WindowRecord], queryText: String, permissionState: AccessibilityStatus)
-    func onQueryChanged(_ text: String)
+    func present(windows: [WindowRecord], inputText: String, permissionState: AccessibilityStatus)
+    func onInputChanged(_ text: String)
     func moveSelectionUp()
     func moveSelectionDown()
-    func selectResult(at index: Int)
+    func selectItem(at index: Int)
     func confirmSelection() async
     func dismiss()
     func updateWindows(_ windows: [WindowRecord])
+    func handleTab()
 }
 
 @MainActor
-final class OverlayViewModel: OverlayViewModeling {
-    @Published private(set) var state: OverlayViewState {
+final class LauncherViewModel: LauncherViewModeling {
+    @Published private(set) var state: LauncherState {
         didSet {
             onStateChanged(state)
         }
@@ -32,14 +33,16 @@ final class OverlayViewModel: OverlayViewModeling {
     private let activationRecorder: (WindowID, String, Date) -> Void
     private let currentDate: () -> Date
     private let onDismissRequested: () -> Void
-    private let onStateChanged: (OverlayViewState) -> Void
+    private let onStateChanged: (LauncherState) -> Void
+    private let commandSuggestionsProvider: (String) -> [CommandSuggestion]
 
     private var windows: [WindowRecord]
 
     init(
         windows: [WindowRecord] = [],
-        initialQuery: String = "",
+        initialInput: String = "",
         initialPermissionState: AccessibilityStatus = .notDetermined,
+        initialAppStatus: AppStatus? = nil,
         queryParser: QueryParsing = QueryParser(),
         searchUseCase: any SearchUsing = SearchUseCase(),
         permissionStatusProvider: @escaping () -> AccessibilityStatus = { .authorized },
@@ -49,7 +52,8 @@ final class OverlayViewModel: OverlayViewModeling {
         activationRecorder: @escaping (WindowID, String, Date) -> Void = { _, _, _ in },
         currentDate: @escaping () -> Date = Date.init,
         onDismissRequested: @escaping () -> Void = {},
-        onStateChanged: @escaping (OverlayViewState) -> Void = { _ in }
+        onStateChanged: @escaping (LauncherState) -> Void = { _ in },
+        commandSuggestionsProvider: ((String) -> [CommandSuggestion])? = nil
     ) {
         self.windows = windows
         self.queryParser = queryParser
@@ -62,19 +66,19 @@ final class OverlayViewModel: OverlayViewModeling {
         self.currentDate = currentDate
         self.onDismissRequested = onDismissRequested
         self.onStateChanged = onStateChanged
+        self.commandSuggestionsProvider = commandSuggestionsProvider ?? Self.defaultCommandSuggestions(for:)
 
-        let initialResults = initialPermissionState == .authorized
-            ? searchUseCase.search(query: queryParser.parse(initialQuery), in: windows)
-            : []
-
-        state = OverlayViewState(
-            isVisible: true,
-            queryText: initialQuery,
-            results: initialResults,
-            selectedIndex: initialResults.isEmpty ? nil : 0,
+        state = Self.makeState(
+            inputText: initialInput,
+            windows: windows,
             permissionState: initialPermissionState,
-            errorMessage: nil,
-            isLoading: false
+            appStatus: initialAppStatus ?? Self.appStatus(for: initialPermissionState),
+            queryParser: queryParser,
+            searchUseCase: searchUseCase,
+            currentSelection: nil,
+            messageOverride: nil,
+            isLoading: false,
+            commandSuggestionsProvider: self.commandSuggestionsProvider
         )
     }
 
@@ -86,53 +90,53 @@ final class OverlayViewModel: OverlayViewModeling {
         }
 
         rebuildState(
-            queryText: state.queryText,
+            inputText: state.inputText,
             permissionState: permissionStatusProvider(),
-            errorMessage: nil,
+            messageOverride: nil,
             isLoading: false
         )
     }
 
-    func present(windows: [WindowRecord], queryText: String = "", permissionState: AccessibilityStatus) {
+    func present(windows: [WindowRecord], inputText: String = "", permissionState: AccessibilityStatus) {
         self.windows = windows
         rebuildState(
-            queryText: queryText,
+            inputText: inputText,
             permissionState: permissionState,
-            errorMessage: nil,
+            messageOverride: nil,
             isLoading: false
         )
     }
 
-    func onQueryChanged(_ text: String) {
+    func onInputChanged(_ text: String) {
         rebuildState(
-            queryText: text,
-            permissionState: state.permissionState,
-            errorMessage: nil,
+            inputText: text,
+            permissionState: permissionStatusProvider(),
+            messageOverride: nil,
             isLoading: false
         )
     }
 
     func moveSelectionUp() {
-        guard state.results.isEmpty == false else { return }
+        guard state.items.isEmpty == false else { return }
 
         let currentIndex = state.selectedIndex ?? 0
-        updateSelection((currentIndex - 1 + state.results.count) % state.results.count)
+        updateSelection((currentIndex - 1 + state.items.count) % state.items.count)
     }
 
     func moveSelectionDown() {
-        guard state.results.isEmpty == false else { return }
+        guard state.items.isEmpty == false else { return }
 
         let currentIndex = state.selectedIndex ?? -1
-        updateSelection((currentIndex + 1) % state.results.count)
+        updateSelection((currentIndex + 1) % state.items.count)
     }
 
-    func selectResult(at index: Int) {
-        guard state.results.indices.contains(index) else { return }
+    func selectItem(at index: Int) {
+        guard state.items.indices.contains(index) else { return }
         updateSelection(index)
     }
 
     func confirmSelection() async {
-        let query = queryParser.parse(state.queryText)
+        let query = queryParser.parse(state.inputText)
         if query.opensSettings {
             settingsOpener()
             dismiss()
@@ -146,9 +150,9 @@ final class OverlayViewModel: OverlayViewModeling {
             }
 
             rebuildState(
-                queryText: state.queryText,
+                inputText: state.inputText,
                 permissionState: permissionStatusProvider(),
-                errorMessage: nil,
+                messageOverride: nil,
                 isLoading: false
             )
             return
@@ -156,38 +160,45 @@ final class OverlayViewModel: OverlayViewModeling {
 
         guard
             let selectedIndex = state.selectedIndex,
-            state.results.indices.contains(selectedIndex)
+            state.items.indices.contains(selectedIndex)
         else {
-            dismiss()
             return
         }
 
-        let selectedWindow = state.results[selectedIndex].window
-        state = OverlayViewState(
-            isVisible: state.isVisible,
-            queryText: state.queryText,
-            results: state.results,
-            selectedIndex: selectedIndex,
-            permissionState: permissionState,
-            errorMessage: nil,
-            isLoading: true
-        )
+        switch state.items[selectedIndex] {
+        case let .command(command):
+            apply(command: command)
+        case let .window(result):
+            state = LauncherState(
+                isVisible: state.isVisible,
+                inputText: state.inputText,
+                mode: state.mode,
+                items: state.items,
+                selectedIndex: selectedIndex,
+                appStatus: state.appStatus,
+                message: nil,
+                isLoading: true
+            )
 
-        do {
-            try windowActivator(selectedWindow)
-            activationRecorder(
-                selectedWindow.id,
-                SearchUseCase.queryFingerprint(for: queryParser.parse(state.queryText)),
-                currentDate()
-            )
-            dismiss()
-        } catch {
-            rebuildState(
-                queryText: state.queryText,
-                permissionState: permissionState,
-                errorMessage: Self.activationErrorMessage(for: error, window: selectedWindow),
-                isLoading: false
-            )
+            do {
+                try windowActivator(result.window)
+                activationRecorder(
+                    result.window.id,
+                    SearchUseCase.queryFingerprint(for: queryParser.parse(state.inputText)),
+                    currentDate()
+                )
+                dismiss()
+            } catch {
+                rebuildState(
+                    inputText: state.inputText,
+                    permissionState: permissionState,
+                    messageOverride: LauncherMessage(
+                        kind: .error,
+                        text: Self.activationErrorMessage(for: error, window: result.window)
+                    ),
+                    isLoading: false
+                )
+            }
         }
     }
 
@@ -199,79 +210,197 @@ final class OverlayViewModel: OverlayViewModeling {
     func updateWindows(_ windows: [WindowRecord]) {
         self.windows = windows
         rebuildState(
-            queryText: state.queryText,
-            permissionState: state.permissionState,
-            errorMessage: nil,
+            inputText: state.inputText,
+            permissionState: permissionStatusProvider(),
+            messageOverride: nil,
             isLoading: false
         )
     }
 
+    func handleTab() {
+        // Reserved for command completion / context-sensitive tab behavior.
+    }
+
+    private func apply(command: CommandSuggestion) {
+        switch command.action {
+        case let .completeInput(replacement):
+            rebuildState(
+                inputText: replacement,
+                permissionState: permissionStatusProvider(),
+                messageOverride: nil,
+                isLoading: false
+            )
+        case .openSettings:
+            rebuildState(
+                inputText: state.inputText,
+                permissionState: permissionStatusProvider(),
+                messageOverride: LauncherMessage(
+                    kind: .info,
+                    text: "Settings navigation is not wired yet."
+                ),
+                isLoading: false
+            )
+        }
+    }
+
     private func updateSelection(_ selectedIndex: Int) {
-        state = OverlayViewState(
+        state = LauncherState(
             isVisible: state.isVisible,
-            queryText: state.queryText,
-            results: state.results,
+            inputText: state.inputText,
+            mode: state.mode,
+            items: state.items,
             selectedIndex: selectedIndex,
-            permissionState: state.permissionState,
-            errorMessage: state.errorMessage,
+            appStatus: state.appStatus,
+            message: state.message,
             isLoading: state.isLoading
         )
     }
 
     private func rebuildState(
-        queryText: String,
+        inputText: String,
         permissionState: AccessibilityStatus,
-        errorMessage: String?,
+        messageOverride: LauncherMessage?,
         isLoading: Bool
     ) {
-        let query = queryParser.parse(queryText)
-        let results = permissionState == .authorized
-            ? searchUseCase.search(query: query, in: windows)
-            : []
-        let selectedIndex = adjustedSelectionIndex(current: state.selectedIndex, count: results.count)
-        let displayError: String?
-        if query.opensSettings {
-            displayError = "Press Return to open Settings."
-        } else if query.isValid {
-            displayError = errorMessage
-        } else {
-            displayError = "Only /win and /settings are supported."
+        state = Self.makeState(
+            inputText: inputText,
+            windows: windows,
+            permissionState: permissionState,
+            appStatus: Self.appStatus(for: permissionState),
+            queryParser: queryParser,
+            searchUseCase: searchUseCase,
+            currentSelection: state.selectedIndex,
+            messageOverride: messageOverride,
+            isLoading: isLoading,
+            commandSuggestionsProvider: commandSuggestionsProvider
+        )
+    }
+
+    private static func makeState(
+        inputText: String,
+        windows: [WindowRecord],
+        permissionState: AccessibilityStatus,
+        appStatus: AppStatus,
+        queryParser: QueryParsing,
+        searchUseCase: any SearchUsing,
+        currentSelection: Int?,
+        messageOverride: LauncherMessage?,
+        isLoading: Bool,
+        commandSuggestionsProvider: (String) -> [CommandSuggestion]
+    ) -> LauncherState {
+        if permissionState != .authorized {
+            return LauncherState(
+                isVisible: true,
+                inputText: inputText,
+                mode: .unavailable,
+                items: [],
+                selectedIndex: nil,
+                appStatus: appStatus,
+                message: messageOverride ?? LauncherMessage(
+                    kind: .unavailable,
+                    text: permissionState.guidanceMessage
+                ),
+                isLoading: false
+            )
         }
 
-        state = OverlayViewState(
+        let trimmed = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.hasPrefix("/") && trimmed.hasPrefix(QueryCommand.win.rawValue) == false {
+            let commands = commandSuggestionsProvider(trimmed).map(LauncherListItem.command)
+            return LauncherState(
+                isVisible: true,
+                inputText: inputText,
+                mode: .commandSuggestions,
+                items: commands,
+                selectedIndex: adjustedSelectionIndex(current: currentSelection, count: commands.count),
+                appStatus: appStatus,
+                message: messageOverride ?? Self.commandMessage(for: trimmed, count: commands.count),
+                isLoading: false
+            )
+        }
+
+        let query = queryParser.parse(inputText)
+        let results = searchUseCase.search(query: query, in: windows)
+        let items = results.map(LauncherListItem.window)
+
+        return LauncherState(
             isVisible: true,
-            queryText: queryText,
-            results: results,
-            selectedIndex: selectedIndex,
-            permissionState: permissionState,
-            errorMessage: displayError,
+            inputText: inputText,
+            mode: .windowResults,
+            items: items,
+            selectedIndex: adjustedSelectionIndex(current: currentSelection, count: items.count),
+            appStatus: appStatus,
+            message: messageOverride ?? Self.windowMessage(for: query, resultCount: results.count, isLoading: isLoading),
             isLoading: isLoading
         )
     }
 
-    private func adjustedSelectionIndex(current: Int?, count: Int) -> Int? {
+    private static func adjustedSelectionIndex(current: Int?, count: Int) -> Int? {
         guard count > 0 else { return nil }
 
         guard let current else { return 0 }
         return min(max(current, 0), count - 1)
     }
 
-    private static func activationErrorMessage(for error: Error, window: WindowRecord) -> String {
-        if let activationError = error as? AXWindowActivationError {
-            switch activationError {
-            case .accessibilityPermissionDenied:
-                return "Accessibility permission is required to activate \(window.appName)."
-            case .appUnavailable:
-                return "\(window.appName) is no longer running."
-            case .windowUnavailable:
-                return "The selected window is no longer available."
-            case .cannotRestoreMinimizedWindow:
-                return "The minimized window could not be restored."
-            case .cannotRaiseWindow:
-                return "The selected window could not be raised."
-            }
+    private static func appStatus(for permissionState: AccessibilityStatus) -> AppStatus {
+        permissionState == .authorized ? .ready : .accessibilityPermissionMissing
+    }
+
+    private static func windowMessage(for query: WindowQuery, resultCount: Int, isLoading: Bool) -> LauncherMessage? {
+        if isLoading {
+            return LauncherMessage(kind: .info, text: "Activating selected window...")
         }
 
+        if query.isValid == false {
+            return LauncherMessage(kind: .error, text: "Command parsing is reserved for a later task.")
+        }
+
+        guard resultCount == 0 else { return nil }
+
+        if query.raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return LauncherMessage(
+                kind: .emptyResults,
+                text: "No switchable windows are available in the current snapshot."
+            )
+        }
+
+        return LauncherMessage(
+            kind: .emptyResults,
+            text: "No switchable windows match the current input."
+        )
+    }
+
+    private static func commandMessage(for input: String, count: Int) -> LauncherMessage? {
+        guard count == 0 else { return nil }
+        return LauncherMessage(
+            kind: .emptyResults,
+            text: "No command suggestions match \(input)."
+        )
+    }
+
+    private static func defaultCommandSuggestions(for input: String) -> [CommandSuggestion] {
+        let catalog = [
+            CommandSuggestion(
+                id: "win",
+                command: "/win",
+                summary: "Switch back to window search mode.",
+                action: .completeInput(replacement: "/win ")
+            ),
+            CommandSuggestion(
+                id: "settings",
+                command: "/settings",
+                summary: "Reserved settings entry point.",
+                action: .openSettings
+            )
+        ]
+
+        let normalized = input.lowercased()
+        return catalog.filter { suggestion in
+            suggestion.command.lowercased().hasPrefix(normalized)
+        }
+    }
+
+    private static func activationErrorMessage(for error: Error, window: WindowRecord) -> String {
         return "Activation failed for \(window.appName): \(String(describing: error))"
     }
 }

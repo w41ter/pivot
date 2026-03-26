@@ -3,12 +3,12 @@ import SwiftUI
 struct RootView: View {
     @ObservedObject var appCoordinator: AppCoordinator
     @ObservedObject private var statusCoordinator: StatusCoordinator
-    @ObservedObject private var overlayViewModel: OverlayViewModel
+    @ObservedObject private var launcherViewModel: LauncherViewModel
 
     init(appCoordinator: AppCoordinator, statusCoordinator: StatusCoordinator) {
         self.appCoordinator = appCoordinator
         self.statusCoordinator = statusCoordinator
-        self.overlayViewModel = appCoordinator.overlayViewModel
+        self.launcherViewModel = appCoordinator.launcherViewModel
     }
 
     var body: some View {
@@ -25,7 +25,7 @@ struct RootView: View {
             GroupBox("Current State") {
                 VStack(alignment: .leading, spacing: 10) {
                     LabeledContent("Overlay") {
-                        Text(appCoordinator.overlayState.isVisible ? "Visible" : "Hidden")
+                        Text(appCoordinator.launcherState.isVisible ? "Visible" : "Hidden")
                     }
 
                     LabeledContent("Accessibility") {
@@ -41,25 +41,23 @@ struct RootView: View {
                     }
 
                     LabeledContent("Status") {
-                        Text(appCoordinator.overlayState.statusMessage)
+                        Text(appCoordinator.launcherState.message?.text ?? "Idle")
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            if appCoordinator.overlayState.isVisible {
-                PlaceholderOverlayView(
-                    viewModel: overlayViewModel,
-                    onRefreshSnapshot: appCoordinator.refreshDiscoveredWindows,
-                    onOpenSettings: appCoordinator.openSettingsWindow,
-                    onRequestAccessibilityPermission: appCoordinator.requestAccessibilityPermission,
-                    onRefreshAccessibilityStatus: appCoordinator.refreshAccessibilityStatus
-                )
+            if appCoordinator.launcherState.isVisible {
+                HStack {
+                    Spacer()
+                    CompactLauncherView(viewModel: launcherViewModel)
+                    Spacer()
+                }
             } else {
                 ContentUnavailableView(
-                    "Overlay Hidden",
+                    "Launcher Hidden",
                     systemImage: "rectangle.slash",
-                    description: Text("Press Option+Space or use the controls below to open the searchable overlay.")
+                    description: Text("Press Option+Space or use the controls below to open the compact launcher.")
                 )
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: 220)

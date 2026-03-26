@@ -1,102 +1,92 @@
 import Foundation
 
-struct OverlayViewState: Equatable {
-    enum Content: Equatable {
-        case windowList
-        case permissionRequired
-    }
-
+struct LauncherState: Equatable {
     let isVisible: Bool
-    let queryText: String
-    let results: [WindowSearchResult]
+    let inputText: String
+    let mode: LauncherMode
+    let items: [LauncherListItem]
     let selectedIndex: Int?
-    let permissionState: AccessibilityStatus
-    let errorMessage: String?
+    let appStatus: AppStatus
+    let message: LauncherMessage?
     let isLoading: Bool
 
-    var content: Content {
-        permissionState == .authorized ? .windowList : .permissionRequired
+    var isAvailable: Bool {
+        mode != .unavailable
     }
 
-    var accessibilityStatus: AccessibilityStatus { permissionState }
-
-    var title: String {
-        switch content {
-        case .windowList:
-            return "Window Search"
-        case .permissionRequired:
-            return "Accessibility Permission Required"
-        }
+    var isDropdownVisible: Bool {
+        items.isEmpty == false
     }
 
-    var statusMessage: String {
-        if let errorMessage, errorMessage.isEmpty == false {
-            return errorMessage
-        }
-
-        switch content {
-        case .windowList:
-            if isLoading {
-                return "Activating selected window..."
-            }
-
-            if queryText.isEmpty {
-                return results.isEmpty
-                    ? "No switchable windows are available in the current snapshot."
-                    : "Type to filter results, use arrows to move, Return to switch, and Escape to dismiss."
-            }
-
-            return results.isEmpty
-                ? "No switchable windows match the current query."
-                : "Use arrows to move, Return to switch, and Escape to dismiss."
-        case .permissionRequired:
-            return permissionState.guidanceMessage
-        }
+    var visibleRowCount: Int {
+        min(items.count, 5)
     }
 
-    var windows: [WindowRecord] { results.map(\.window) }
+    var unavailableMessage: LauncherMessage? {
+        guard mode == .unavailable else { return nil }
+        return message
+    }
 
-    static let hidden = OverlayViewState(
+    var inlineStatusMessage: LauncherMessage? {
+        guard mode != .hidden else { return nil }
+        guard mode != .unavailable else { return nil }
+        guard items.isEmpty else { return nil }
+        return message
+    }
+
+    static let hidden = LauncherState(
         isVisible: false,
-        queryText: "",
-        results: [],
+        inputText: "",
+        mode: .hidden,
+        items: [],
         selectedIndex: nil,
-        permissionState: .notDetermined,
-        errorMessage: "Idle. Waiting for the next overlay invocation.",
+        appStatus: .accessibilityPermissionMissing,
+        message: nil,
         isLoading: false
     )
+}
 
-    static func discoveredWindows(_ windows: [WindowRecord], statusMessage: String) -> OverlayViewState {
-        OverlayViewState(
-            isVisible: true,
-            queryText: "",
-            results: windows.map { WindowSearchResult(window: $0, score: 0, matchReasons: []) },
-            selectedIndex: windows.isEmpty ? nil : 0,
-            permissionState: .authorized,
-            errorMessage: statusMessage,
-            isLoading: false
-        )
+enum LauncherMode: Equatable {
+    case hidden
+    case unavailable
+    case commandSuggestions
+    case windowResults
+}
+
+enum LauncherListItem: Equatable, Identifiable {
+    case command(CommandSuggestion)
+    case window(WindowSearchResult)
+
+    var id: String {
+        switch self {
+        case let .command(command):
+            return "command:\(command.id)"
+        case let .window(result):
+            return "window:\(result.id.rawValue)"
+        }
+    }
+}
+
+struct LauncherMessage: Equatable {
+    enum Kind: Equatable {
+        case info
+        case emptyResults
+        case unavailable
+        case error
     }
 
-    static let placeholderVisible = OverlayViewState(
-        isVisible: true,
-        queryText: "",
-        results: [],
-        selectedIndex: nil,
-        permissionState: .authorized,
-        errorMessage: "Window search is ready.",
-        isLoading: false
-    )
+    let kind: Kind
+    let text: String
+}
 
-    static func permissionRequired(status: AccessibilityStatus) -> OverlayViewState {
-        OverlayViewState(
-            isVisible: true,
-            queryText: "",
-            results: [],
-            selectedIndex: nil,
-            permissionState: status,
-            errorMessage: nil,
-            isLoading: false
-        )
-    }
+struct CommandSuggestion: Equatable, Identifiable {
+    let id: String
+    let command: String
+    let summary: String
+    let action: LauncherCommandAction
+}
+
+enum LauncherCommandAction: Equatable {
+    case completeInput(replacement: String)
+    case openSettings
 }

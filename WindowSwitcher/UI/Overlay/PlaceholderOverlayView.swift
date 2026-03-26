@@ -1,42 +1,42 @@
 import SwiftUI
 
-struct PlaceholderOverlayView: View {
-    @ObservedObject var viewModel: OverlayViewModel
-    let onRefreshSnapshot: () -> Void
-    let onOpenSettings: () -> Void
-    let onRequestAccessibilityPermission: () -> Void
-    let onRefreshAccessibilityStatus: () -> Void
+struct CompactLauncherView: View {
+    @ObservedObject var viewModel: LauncherViewModel
 
-    @FocusState private var isQueryFocused: Bool
+    @FocusState private var isInputFocused: Bool
+
+    private let rowHeight: CGFloat = 56
 
     var body: some View {
-        GroupBox {
-            VStack(alignment: .leading, spacing: 16) {
-                header
+        VStack(spacing: 10) {
+            inputField
 
-                if viewModel.state.content == .permissionRequired {
-                    permissionContent
-                } else {
-                    searchContent
-                }
+            if let message = viewModel.state.unavailableMessage {
+                unavailablePanel(message)
+            } else if viewModel.state.isDropdownVisible {
+                dropdownList
+            } else if let message = viewModel.state.inlineStatusMessage {
+                inlineMessage(message)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(4)
-        } label: {
-            Text("Overlay")
-                .font(.headline)
         }
+        .padding(18)
+        .frame(width: 520)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(0.16), radius: 30, y: 18)
         .onAppear {
             viewModel.onAppear()
             DispatchQueue.main.async {
-                isQueryFocused = viewModel.state.content == .windowList
+                isInputFocused = true
             }
         }
         .onChange(of: viewModel.state.isVisible) { _, isVisible in
-            if isVisible {
-                DispatchQueue.main.async {
-                    isQueryFocused = viewModel.state.content == .windowList
-                }
+            guard isVisible else { return }
+            DispatchQueue.main.async {
+                isInputFocused = true
             }
         }
         .onMoveCommand { direction in
@@ -54,156 +54,201 @@ struct PlaceholderOverlayView: View {
         }
     }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(viewModel.state.title)
-                    .font(.title3.weight(.semibold))
+    private var inputField: some View {
+        HStack(spacing: 10) {
+            Image(systemName: viewModel.state.mode == .commandSuggestions ? "terminal" : "magnifyingglass")
+                .foregroundStyle(.secondary)
 
-                Spacer()
-
-                Text(viewModel.state.accessibilityStatus.displayName)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(viewModel.state.content == .windowList ? Color.secondary : Color.orange)
+            TextField("Search windows or type / for commands", text: Binding(
+                get: { viewModel.state.inputText },
+                set: { viewModel.onInputChanged($0) }
+            ))
+            .textFieldStyle(.plain)
+            .focused($isInputFocused)
+            .onSubmit {
+                Task {
+                    await viewModel.confirmSelection()
+                }
             }
 
-            Text(viewModel.state.statusMessage)
-                .font(.callout)
-                .foregroundStyle(viewModel.state.errorMessage == nil ? Color.secondary : Color.orange)
-        }
-    }
-
-    private var permissionContent: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Search and activation stay blocked until Accessibility access is granted.")
-                .font(.callout)
-
-            HStack(spacing: 12) {
-                Button("Open Settings") {
-                    onOpenSettings()
-                }
-
-                Button("Request Accessibility Permission") {
-                    onRequestAccessibilityPermission()
-                }
-
-                Button("Refresh Status") {
-                    onRefreshAccessibilityStatus()
-                }
-                .buttonStyle(.bordered)
+            if viewModel.state.isLoading {
+                ProgressView()
+                    .controlSize(.small)
             }
         }
-    }
-
-    private var searchContent: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-                TextField("/win vscode title:cloud", text: Binding(
-                    get: { viewModel.state.queryText },
-                    set: { viewModel.onQueryChanged($0) }
-                ))
-                .textFieldStyle(.roundedBorder)
-                .focused($isQueryFocused)
-                .onSubmit {
-                    Task {
-                        await viewModel.confirmSelection()
-                    }
-                }
-
-                Button("Refresh Snapshot") {
-                    onRefreshSnapshot()
-                }
-                .buttonStyle(.bordered)
-            }
-
-            if let errorMessage = viewModel.state.errorMessage, viewModel.state.results.isEmpty {
-                Text(errorMessage)
-                    .font(.callout)
-                    .foregroundStyle(.orange)
-            }
-
-            if viewModel.state.results.isEmpty {
-                ContentUnavailableView(
-                    "No Results",
-                    systemImage: "rectangle.stack.badge.magnifyingglass",
-                    description: Text(viewModel.state.statusMessage)
-                )
-                .frame(maxWidth: .infinity)
-                .frame(minHeight: 220)
-            } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 10) {
-                        ForEach(Array(viewModel.state.results.enumerated()), id: \.element.id) { index, result in
-                            Button {
-                                viewModel.selectResult(at: index)
-                                Task {
-                                    await viewModel.confirmSelection()
-                                }
-                            } label: {
-                                resultRow(result: result, isSelected: viewModel.state.selectedIndex == index)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-                .frame(minHeight: 240, maxHeight: 340)
-            }
-        }
-    }
-
-    private func resultRow(result: WindowSearchResult, isSelected: Bool) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(isSelected ? Color.accentColor : Color.secondary.opacity(0.18))
-                .frame(width: 10)
-
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text(result.window.appName)
-                        .font(.headline)
-
-                    if result.window.isMinimized {
-                        Text("Minimized")
-                            .font(.caption.weight(.semibold))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(Color.secondary.opacity(0.16), in: Capsule())
-                    }
-
-                    Spacer()
-
-                    Text(result.window.screenName)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                Text(result.window.title)
-                    .foregroundStyle(.primary)
-                    .lineLimit(2)
-
-                HStack {
-                    Text(result.matchExplanation)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-
-                    Spacer()
-
-                    Text(result.score, format: .number.precision(.fractionLength(0...1)))
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(isSelected ? Color.accentColor.opacity(0.16) : Color.secondary.opacity(0.08))
+                .fill(Color.black.opacity(0.18))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(isSelected ? Color.accentColor.opacity(0.5) : Color.clear, lineWidth: 1)
+                .strokeBorder(borderColor, lineWidth: 1)
         )
+    }
+
+    private var dropdownList: some View {
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(Array(viewModel.state.items.enumerated()), id: \.element.id) { index, item in
+                    Button {
+                        viewModel.selectItem(at: index)
+                        Task {
+                            await viewModel.confirmSelection()
+                        }
+                    } label: {
+                        rowView(for: item, isSelected: viewModel.state.selectedIndex == index)
+                    }
+                    .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+        .frame(maxHeight: rowHeight * CGFloat(viewModel.state.visibleRowCount))
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color.black.opacity(0.12))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+        )
+    }
+
+    private func inlineMessage(_ message: LauncherMessage) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: iconName(for: message))
+                .foregroundStyle(iconColor(for: message))
+
+            Text(message.text)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+
+            Spacer()
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color.black.opacity(0.1))
+        )
+    }
+
+    private func unavailablePanel(_ message: LauncherMessage) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                Image(systemName: "hand.raised.fill")
+                    .foregroundStyle(.orange)
+
+                Text("Launcher Unavailable")
+                    .font(.headline)
+            }
+
+            Text(message.text)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color.orange.opacity(0.12))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(Color.orange.opacity(0.28), lineWidth: 1)
+        )
+    }
+
+    private func rowView(for item: LauncherListItem, isSelected: Bool) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: itemSymbol(for: item))
+                .frame(width: 18)
+                .foregroundStyle(isSelected ? Color.accentColor : .secondary)
+
+            VStack(alignment: .leading, spacing: 4) {
+                switch item {
+                case let .command(command):
+                    Text(command.command)
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+
+                    Text(command.summary)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                case let .window(result):
+                    HStack(spacing: 8) {
+                        Text(result.window.appName)
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+
+                        Text(result.window.screenName)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+
+                    Text(result.window.title)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+
+            Spacer()
+        }
+        .padding(.horizontal, 14)
+        .frame(height: rowHeight)
+        .background(isSelected ? Color.accentColor.opacity(0.16) : Color.clear)
+        .contentShape(Rectangle())
+    }
+
+    private func itemSymbol(for item: LauncherListItem) -> String {
+        switch item {
+        case .command:
+            return "chevron.forward"
+        case .window:
+            return "macwindow"
+        }
+    }
+
+    private func iconName(for message: LauncherMessage) -> String {
+        switch message.kind {
+        case .info:
+            return "info.circle"
+        case .emptyResults:
+            return "magnifyingglass"
+        case .unavailable:
+            return "hand.raised"
+        case .error:
+            return "exclamationmark.triangle"
+        }
+    }
+
+    private func iconColor(for message: LauncherMessage) -> Color {
+        switch message.kind {
+        case .info:
+            return .secondary
+        case .emptyResults:
+            return .secondary
+        case .unavailable:
+            return .orange
+        case .error:
+            return .red
+        }
+    }
+
+    private var borderColor: Color {
+        if viewModel.state.mode == .unavailable {
+            return Color.orange.opacity(0.35)
+        }
+
+        if let message = viewModel.state.message, message.kind == .error {
+            return Color.red.opacity(0.35)
+        }
+
+        return Color.white.opacity(0.12)
     }
 }

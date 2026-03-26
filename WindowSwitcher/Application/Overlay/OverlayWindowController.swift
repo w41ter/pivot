@@ -4,15 +4,14 @@ import Foundation
 protocol OverlayPresenting: AnyObject {
     func show()
     func hide()
-    func update(state: OverlayViewState)
+    func update(state: LauncherState)
 }
 
 @MainActor
 final class OverlayWindowController: OverlayPresenting {
-    private(set) var state: OverlayViewState = .hidden
+    private(set) var state: LauncherState = .hidden
 
     func show() {
-        update(state: .placeholderVisible)
         AppLogger.ui.info("Overlay presenter show requested")
     }
 
@@ -21,14 +20,14 @@ final class OverlayWindowController: OverlayPresenting {
         AppLogger.ui.info("Overlay presenter hide requested")
     }
 
-    func update(state: OverlayViewState) {
+    func update(state: LauncherState) {
         self.state = state
         AppLogger.ui.debug(
             """
             Overlay state updated: visible=\(state.isVisible, privacy: .public), \
-            content=\(String(describing: state.content), privacy: .public), \
-            accessibility=\(state.accessibilityStatus.displayName, privacy: .public), \
-            status=\(state.statusMessage, privacy: .public)
+            mode=\(String(describing: state.mode), privacy: .public), \
+            appStatus=\(state.appStatus.displayName, privacy: .public), \
+            status=\(state.message?.text ?? "none", privacy: .public)
             """
         )
     }

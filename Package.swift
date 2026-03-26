@@ -21,6 +21,8 @@ let package = Package(
                 "WindowSwitcher/Application/Coordination/SettingsCoordinator.swift",
                 "WindowSwitcher/Application/Search/SearchUseCase.swift",
                 "WindowSwitcher/Application/Coordination/StatusCoordinator.swift",
+                "WindowSwitcher/Application/Overlay/OverlayViewState.swift",
+                "WindowSwitcher/Application/Overlay/OverlayViewModel.swift",
                 "WindowSwitcher/Domain/Models/AppStatus.swift",
                 "WindowSwitcher/Domain/Models/GlobalHotkeyRegistrationStatus.swift",
                 "WindowSwitcher/Domain/Models/ScreenDescriptor.swift",
