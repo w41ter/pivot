@@ -17,8 +17,10 @@ struct WindowSwitcherApp: App {
         let metadataResolver = WindowMetadataResolver(screenService: screenService)
         let windowActivationService = AXWindowActivationService()
         let openSettingsWindow: @MainActor () -> Void = {
-            NSApp.activate(ignoringOtherApps: true)
-            NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+            DispatchQueue.main.async {
+                NSApp.activate(ignoringOtherApps: true)
+                NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+            }
         }
         var routeSettingsWindow: (@MainActor (AppSessionCoordinator.SettingsOpenSource) -> Void)?
         let coordinator = AppCoordinator(
@@ -40,6 +42,7 @@ struct WindowSwitcherApp: App {
             settingsWindowOpener: openSettingsWindow,
             launchConfiguration: launchConfiguration
         )
+        overlayWindowController.bind(viewModel: coordinator.launcherViewModel)
         routeSettingsWindow = { source in
             sessionCoordinator.openSettingsWindow(source: source)
         }
