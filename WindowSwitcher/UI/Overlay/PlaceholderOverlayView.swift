@@ -40,15 +40,9 @@ struct CompactLauncherView: View {
         )
         .onAppear {
             viewModel.onAppear()
-            DispatchQueue.main.async {
-                isInputFocused = true
-            }
         }
         .onChange(of: viewModel.state.isVisible) { _, isVisible in
             guard isVisible else { return }
-            DispatchQueue.main.async {
-                isInputFocused = true
-            }
         }
         .onMoveCommand { direction in
             switch direction {
