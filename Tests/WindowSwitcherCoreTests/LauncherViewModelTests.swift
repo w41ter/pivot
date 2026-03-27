@@ -225,6 +225,24 @@ final class LauncherViewModelTests: XCTestCase {
     }
 
     @MainActor
+    func testInvalidRuntimeCommandDoesNotRouteToRuntimeWindow() async {
+        var openRuntimeCount = 0
+        let viewModel = LauncherViewModel(
+            initialPermissionState: .authorized,
+            permissionStatusProvider: { .authorized },
+            runtimeOpener: { openRuntimeCount += 1 }
+        )
+
+        presentLauncher(viewModel)
+        viewModel.onInputChanged("/runtime extra")
+        await viewModel.confirmSelection()
+
+        XCTAssertEqual(openRuntimeCount, 0)
+        XCTAssertEqual(viewModel.state.mode, .commandSuggestions)
+        XCTAssertEqual(viewModel.state.message?.text, "No command suggestions match /runtime extra.")
+    }
+
+    @MainActor
     func testUnknownCommandDoesNotFallBackToWindowSearch() async {
         let windows = [makeWindow(id: "1", appName: "Xcode", title: "Workspace")]
         var activatedWindowIDs: [String] = []

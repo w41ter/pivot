@@ -711,12 +711,12 @@ The initial JavaScript API should remain small.
 Suggested surface:
 
 ```javascript
-switch.hotkey.register("alt+shift+left", () => {
-  switch.window.moveFocusedToDisplay("left");
+launcher.hotkey.register("alt+shift+left", () => {
+  launcher.window.moveFocusedToDisplay("left");
 });
 
-switch.hotkey.register("alt+shift+f", () => {
-  switch.window.toggleMaximizeFocused();
+launcher.hotkey.register("alt+shift+f", () => {
+  launcher.window.toggleMaximizeFocused();
 });
 ```
 

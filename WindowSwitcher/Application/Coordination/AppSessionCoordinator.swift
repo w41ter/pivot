@@ -33,8 +33,8 @@ final class AppSessionCoordinator: ObservableObject {
     init(
         appCoordinator: AppCoordinator,
         hotkeyService: GlobalHotkeyListening,
-        hotkeyRegistry: HotkeyRegistryManaging,
-        settingsStore: SettingsStoring,
+        settingsCoordinator: SettingsCoordinator,
+        runtimeCoordinator: RuntimeCoordinator,
         settingsWindowOpener: @escaping @MainActor () -> Void,
         runtimeWindowOpener: @escaping @MainActor () -> Void,
         launchConfiguration: AppLaunchConfiguration,
@@ -46,16 +46,8 @@ final class AppSessionCoordinator: ObservableObject {
         self.runtimeWindowOpener = runtimeWindowOpener
         self.launchConfiguration = launchConfiguration
         self.statusCoordinator = statusCoordinator
-        self.settingsCoordinator = SettingsCoordinator(settingsStore: settingsStore)
-        let runtimeHost = JavaScriptRuntimeHost(
-            hotkeyRegistry: hotkeyRegistry,
-            windowMutationService: AXWindowMutationService()
-        )
-        self.runtimeCoordinator = RuntimeCoordinator(
-            settings: self.settingsCoordinator.settings.runtime,
-            hotkeyRegistry: hotkeyRegistry,
-            runtimeHost: runtimeHost
-        )
+        self.settingsCoordinator = settingsCoordinator
+        self.runtimeCoordinator = runtimeCoordinator
 
         hotkeyService.updateHotkey(settingsCoordinator.settings.hotkey)
 

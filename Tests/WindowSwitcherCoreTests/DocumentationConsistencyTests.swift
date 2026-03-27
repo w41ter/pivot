@@ -22,6 +22,18 @@ final class DocumentationConsistencyTests: XCTestCase {
         XCTAssertTrue(technicalDesign.contains("- expose failure in settings and menu bar"))
     }
 
+    func testRuntimeValidationNotesIncludeExampleScriptAndKnownLimitations() throws {
+        let validationNotes = try loadDocument(at: "docs/runtime-validation.md")
+        let exampleScript = try loadDocument(at: "examples/runtime-example.js")
+
+        XCTAssertTrue(validationNotes.contains("examples/runtime-example.js"))
+        XCTAssertTrue(validationNotes.contains("Accessibility"))
+        XCTAssertTrue(validationNotes.contains("部分应用"))
+        XCTAssertTrue(exampleScript.contains("launcher.hotkey.register"))
+        XCTAssertTrue(exampleScript.contains("moveFocusedToDisplay"))
+        XCTAssertTrue(exampleScript.contains("toggleMaximizeFocused"))
+    }
+
     private func loadDocument(at relativePath: String) throws -> String {
         let testsDirectory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         let repositoryRoot = testsDirectory.deletingLastPathComponent().deletingLastPathComponent()

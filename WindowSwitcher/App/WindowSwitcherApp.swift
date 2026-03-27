@@ -19,6 +19,17 @@ struct WindowSwitcherApp: App {
         let windowDiscoveryService = AXWindowDiscoveryService()
         let metadataResolver = WindowMetadataResolver(screenService: screenService)
         let windowActivationService = AXWindowActivationService()
+        let windowMutationService = AXWindowMutationService()
+        let settingsCoordinator = SettingsCoordinator(settingsStore: settingsStore)
+        let runtimeHost = JavaScriptRuntimeHost(
+            hotkeyRegistry: hotkeyRegistry,
+            windowMutationService: windowMutationService
+        )
+        let runtimeCoordinator = RuntimeCoordinator(
+            settings: settingsCoordinator.settings.runtime,
+            hotkeyRegistry: hotkeyRegistry,
+            runtimeHost: runtimeHost
+        )
         var settingsWindowController: SettingsWindowController?
         var runtimeWindowController: RuntimeWindowController?
         let openSettingsWindow: @MainActor () -> Void = {
@@ -47,8 +58,8 @@ struct WindowSwitcherApp: App {
         let sessionCoordinator = AppSessionCoordinator(
             appCoordinator: coordinator,
             hotkeyService: hotkeyService,
-            hotkeyRegistry: hotkeyRegistry,
-            settingsStore: settingsStore,
+            settingsCoordinator: settingsCoordinator,
+            runtimeCoordinator: runtimeCoordinator,
             settingsWindowOpener: openSettingsWindow,
             runtimeWindowOpener: openRuntimeWindow,
             launchConfiguration: launchConfiguration

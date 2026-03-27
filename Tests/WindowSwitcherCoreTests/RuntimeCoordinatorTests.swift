@@ -35,6 +35,26 @@ final class RuntimeCoordinatorTests: XCTestCase {
     }
 
     @MainActor
+    func testCoordinatorAutoLoadsConfiguredScriptOnStart() {
+        let host = TestJavaScriptRuntimeHost()
+        let coordinator = RuntimeCoordinator(
+            settings: RuntimeSettings(
+                isEnabled: true,
+                scriptFilePath: "/tmp/runtime.js",
+                autoReload: false,
+                showConsoleLogs: true
+            ),
+            hotkeyRegistry: HotkeyRegistry(registrar: TestHotkeyRegistrar()),
+            runtimeHost: host
+        )
+
+        coordinator.start()
+
+        XCTAssertEqual(host.loadCalls.count, 1)
+        XCTAssertEqual(coordinator.status, .running(scriptFilePath: "/tmp/runtime.js"))
+    }
+
+    @MainActor
     func testCoordinatorReloadReportsMissingScriptPathAsFailure() {
         let coordinator = RuntimeCoordinator(
             settings: RuntimeSettings(
@@ -78,6 +98,91 @@ final class RuntimeCoordinatorTests: XCTestCase {
 
         XCTAssertEqual(coordinator.status, RuntimeStatus.stopped(scriptFilePath: "/tmp/runtime.js"))
         XCTAssertEqual(host.stopCallCount, 0)
+    }
+
+    @MainActor
+    func testCoordinatorApplySettingsReloadsWhenEnabledPathChangesAndAutoReloadIsOn() {
+        let host = TestJavaScriptRuntimeHost()
+        let coordinator = RuntimeCoordinator(
+            settings: RuntimeSettings(
+                isEnabled: true,
+                scriptFilePath: "/tmp/original.js",
+                autoReload: true,
+                showConsoleLogs: false
+            ),
+            hotkeyRegistry: HotkeyRegistry(registrar: TestHotkeyRegistrar()),
+            runtimeHost: host
+        )
+
+        coordinator.start()
+        coordinator.applySettings(
+            RuntimeSettings(
+                isEnabled: true,
+                scriptFilePath: "/tmp/updated.js",
+                autoReload: true,
+                showConsoleLogs: false
+            )
+        )
+
+        XCTAssertEqual(host.loadCalls.map { $0.path }, ["/tmp/original.js", "/tmp/updated.js"])
+        XCTAssertEqual(coordinator.status, .running(scriptFilePath: "/tmp/updated.js"))
+    }
+
+    @MainActor
+    func testCoordinatorApplySettingsStopsRunningRuntimeWhenPathChangesWithoutAutoReload() {
+        let host = TestJavaScriptRuntimeHost()
+        let coordinator = RuntimeCoordinator(
+            settings: RuntimeSettings(
+                isEnabled: true,
+                scriptFilePath: "/tmp/original.js",
+                autoReload: true,
+                showConsoleLogs: true
+            ),
+            hotkeyRegistry: HotkeyRegistry(registrar: TestHotkeyRegistrar()),
+            runtimeHost: host
+        )
+
+        coordinator.start()
+        coordinator.applySettings(
+            RuntimeSettings(
+                isEnabled: true,
+                scriptFilePath: "/tmp/updated.js",
+                autoReload: false,
+                showConsoleLogs: true
+            )
+        )
+
+        XCTAssertEqual(host.loadCalls.map { $0.path }, ["/tmp/original.js"])
+        XCTAssertEqual(host.stopCallCount, 2)
+        XCTAssertEqual(coordinator.status, .stopped(scriptFilePath: "/tmp/updated.js"))
+    }
+
+    @MainActor
+    func testCoordinatorApplySettingsStopsWhenRuntimeIsDisabled() {
+        let host = TestJavaScriptRuntimeHost()
+        let coordinator = RuntimeCoordinator(
+            settings: RuntimeSettings(
+                isEnabled: true,
+                scriptFilePath: "/tmp/runtime.js",
+                autoReload: true,
+                showConsoleLogs: true
+            ),
+            hotkeyRegistry: HotkeyRegistry(registrar: TestHotkeyRegistrar()),
+            runtimeHost: host
+        )
+
+        coordinator.start()
+        coordinator.applySettings(
+            RuntimeSettings(
+                isEnabled: false,
+                scriptFilePath: "/tmp/runtime.js",
+                autoReload: true,
+                showConsoleLogs: true
+            )
+        )
+
+        XCTAssertEqual(coordinator.status, .disabled)
+        XCTAssertEqual(host.stopCallCount, 2)
     }
 
     @MainActor

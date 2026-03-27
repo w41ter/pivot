@@ -101,4 +101,26 @@ final class HotkeyRegistryTests: XCTestCase {
         XCTAssertEqual(replacementTokens.count, 2)
         XCTAssertEqual(registry.registrations(in: HotkeyNamespace.runtime).count, 2)
     }
+
+    @MainActor
+    func testRuntimeConflictDoesNotDisplaceLauncherHotkey() {
+        let registrar = TestHotkeyRegistrar(enforcesUniqueHotkeys: true)
+        let registry = HotkeyRegistry(registrar: registrar)
+
+        registry.start()
+        let launcherToken = registry.register(GlobalHotkey.overlayToggle, namespace: .launcher) {}
+        let runtimeToken = registry.register(GlobalHotkey.overlayToggle, namespace: .runtime) {}
+
+        XCTAssertEqual(
+            registry.registration(for: launcherToken)?.status,
+            .registered(hotkey: .overlayToggle)
+        )
+        XCTAssertEqual(
+            registry.registration(for: runtimeToken)?.status,
+            .unavailable(
+                hotkey: .overlayToggle,
+                reason: "The hotkey Option+Space is already registered."
+            )
+        )
+    }
 }

@@ -70,8 +70,8 @@ final class JavaScriptRuntimeHostTests: XCTestCase {
         )
         let scriptURL = try makeScript(
             """
-            this.switch.hotkey.register("option+a", function() { console.log("first"); });
-            this.switch.hotkey.register("shift+b", function() { console.log("second"); });
+            this.launcher.hotkey.register("option+a", function() { console.log("first"); });
+            this.launcher.hotkey.register("shift+b", function() { console.log("second"); });
             """
         )
 
@@ -102,12 +102,12 @@ final class JavaScriptRuntimeHostTests: XCTestCase {
         )
         let firstScript = try makeScript(
             """
-            this.switch.hotkey.register("option+a", function() { console.log("old"); });
+            this.launcher.hotkey.register("option+a", function() { console.log("old"); });
             """
         )
         let secondScript = try makeScript(
             """
-            this.switch.hotkey.register("option+b", function() { console.log("new"); });
+            this.launcher.hotkey.register("option+b", function() { console.log("new"); });
             """
         )
 
@@ -131,6 +131,44 @@ final class JavaScriptRuntimeHostTests: XCTestCase {
     }
 
     @MainActor
+    func testHostReloadReplacesRuntimeHotkeysWithoutTouchingLauncherRegistration() throws {
+        let registrar = TestHotkeyRegistrar()
+        let registry = HotkeyRegistry(registrar: registrar)
+        registry.start()
+        let launcherToken = registry.register(.overlayToggle, namespace: .launcher) {}
+        let host = JavaScriptRuntimeHost(
+            hotkeyRegistry: registry,
+            windowMutationService: TestWindowMutationService()
+        )
+        let firstScript = try makeScript(
+            """
+            this.launcher.hotkey.register("option+a", function() {});
+            """
+        )
+        let secondScript = try makeScript(
+            """
+            this.launcher.hotkey.register("shift+b", function() {});
+            """
+        )
+
+        try host.loadScript(
+            from: firstScript.path,
+            options: RuntimeHostLoadOptions(forwardConsoleLogs: false)
+        )
+        try host.reloadScript(
+            from: secondScript.path,
+            options: RuntimeHostLoadOptions(forwardConsoleLogs: false)
+        )
+
+        XCTAssertEqual(registry.registrations(in: .launcher).map(\.token), [launcherToken])
+        XCTAssertEqual(registry.registrations(in: .runtime).count, 1)
+        XCTAssertEqual(
+            registry.registrations(in: .runtime).first?.hotkey,
+            GlobalHotkey(key: .b, modifiers: [.shift])
+        )
+    }
+
+    @MainActor
     func testHostExposesWindowMutationAPI() throws {
         let registry = HotkeyRegistry(registrar: TestHotkeyRegistrar())
         registry.start()
@@ -141,10 +179,10 @@ final class JavaScriptRuntimeHostTests: XCTestCase {
         )
         let scriptURL = try makeScript(
             """
-            this.switch.window.moveFocusedToDisplay("left");
-            this.switch.window.maximizeFocused();
-            this.switch.window.restoreFocused();
-            this.switch.window.toggleMaximizeFocused();
+            this.launcher.window.moveFocusedToDisplay("left");
+            this.launcher.window.maximizeFocused();
+            this.launcher.window.restoreFocused();
+            this.launcher.window.toggleMaximizeFocused();
             """
         )
 
@@ -173,7 +211,7 @@ final class JavaScriptRuntimeHostTests: XCTestCase {
         host.onRuntimeError = { reportedErrors.append($0) }
         let scriptURL = try makeScript(
             """
-            this.switch.window.maximizeFocused();
+            this.launcher.window.maximizeFocused();
             """
         )
 

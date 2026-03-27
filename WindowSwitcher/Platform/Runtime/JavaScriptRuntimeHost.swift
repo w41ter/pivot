@@ -117,7 +117,7 @@ final class JavaScriptRuntimeHost: JavaScriptRuntimeHosting {
 
     private func installHotkeyAPI(in context: JSContext) {
         guard
-            let switchNamespace = JSValue(newObjectIn: context),
+            let launcherNamespace = JSValue(newObjectIn: context),
             let hotkeyNamespace = JSValue(newObjectIn: context)
         else {
             return
@@ -129,14 +129,14 @@ final class JavaScriptRuntimeHost: JavaScriptRuntimeHosting {
         }
 
         hotkeyNamespace.setObject(registerBlock, forKeyedSubscript: "register" as NSString)
-        switchNamespace.setObject(hotkeyNamespace, forKeyedSubscript: "hotkey" as NSString)
-        context.setObject(switchNamespace, forKeyedSubscript: "switch" as NSString)
+        launcherNamespace.setObject(hotkeyNamespace, forKeyedSubscript: "hotkey" as NSString)
+        context.setObject(launcherNamespace, forKeyedSubscript: "launcher" as NSString)
     }
 
     private func installWindowAPI(in context: JSContext) {
         guard
-            let switchNamespace = context.objectForKeyedSubscript("switch"),
-            switchNamespace.isUndefined == false,
+            let launcherNamespace = context.objectForKeyedSubscript("launcher"),
+            launcherNamespace.isUndefined == false,
             let windowNamespace = JSValue(newObjectIn: context)
         else {
             return
@@ -171,15 +171,15 @@ final class JavaScriptRuntimeHost: JavaScriptRuntimeHosting {
         windowNamespace.setObject(maximizeBlock, forKeyedSubscript: "maximizeFocused" as NSString)
         windowNamespace.setObject(restoreBlock, forKeyedSubscript: "restoreFocused" as NSString)
         windowNamespace.setObject(toggleBlock, forKeyedSubscript: "toggleMaximizeFocused" as NSString)
-        switchNamespace.setObject(windowNamespace, forKeyedSubscript: "window" as NSString)
-        context.setObject(switchNamespace, forKeyedSubscript: "switch" as NSString)
+        launcherNamespace.setObject(windowNamespace, forKeyedSubscript: "window" as NSString)
+        context.setObject(launcherNamespace, forKeyedSubscript: "launcher" as NSString)
     }
 
     private func registerHotkey(descriptor: String, callback: JSValue, context: JSContext) -> Bool {
         do {
             guard callback.isObject, callback.isUndefined == false else {
                 throw RuntimeLoadError.loadFailed(
-                    message: "switch.hotkey.register requires a JavaScript function callback."
+                    message: "launcher.hotkey.register requires a JavaScript function callback."
                 )
             }
 

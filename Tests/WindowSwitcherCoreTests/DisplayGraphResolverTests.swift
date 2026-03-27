@@ -46,4 +46,15 @@ final class DisplayGraphResolverTests: XCTestCase {
 
         XCTAssertEqual(resolver.neighboringScreen(from: source, direction: .right, screens: [source, nearRight, farRight]), nearRight)
     }
+
+    func testBreaksFullyTiedCandidatesByScreenIndex() {
+        let source = makeScreen(id: "source", index: 5, name: "Source", frame: CGRect(x: 1000, y: 0, width: 1000, height: 1000))
+        let lowerIndex = makeScreen(id: "lower", index: 1, name: "Lower", frame: CGRect(x: 0, y: 0, width: 1000, height: 1000))
+        let higherIndex = makeScreen(id: "higher", index: 3, name: "Higher", frame: CGRect(x: 0, y: 0, width: 1000, height: 1000))
+
+        XCTAssertEqual(
+            resolver.neighboringScreen(from: source, direction: .left, screens: [source, higherIndex, lowerIndex]),
+            lowerIndex
+        )
+    }
 }

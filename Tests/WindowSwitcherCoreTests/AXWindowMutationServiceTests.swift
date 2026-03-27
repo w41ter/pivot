@@ -92,6 +92,62 @@ final class AXWindowMutationServiceTests: XCTestCase {
         }
     }
 
+    func testMaximizeDoesNotOverwriteExistingRestoreFrame() throws {
+        let screen = makeScreen(
+            id: "main",
+            index: 1,
+            name: "Main",
+            frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+            visibleFrame: CGRect(x: 0, y: 38, width: 1440, height: 822)
+        )
+        let layoutStore = WindowLayoutStore()
+        let identity = WindowLayoutIdentity(pid: 7, axWindowID: "focused")
+        layoutStore.recordRestoreFrame(CGRect(x: 40, y: 60, width: 800, height: 600), for: identity)
+        let backend = TestAXWindowMutationBackend(
+            focusedWindow: AXWindowMutationSnapshot(
+                identity: identity,
+                frame: CGRect(x: 100, y: 120, width: 900, height: 700)
+            )
+        )
+        let service = AXWindowMutationService(
+            backend: backend,
+            screenProvider: TestScreenProvider(screens: [screen]),
+            displayGraphResolver: DisplayGraphResolver(),
+            layoutStore: layoutStore
+        )
+
+        try service.maximizeFocusedWindow()
+        try service.restoreFocusedWindow()
+
+        XCTAssertEqual(backend.setFrames.first?.1, screen.visibleFrame)
+        XCTAssertEqual(backend.setFrames.last?.1, CGRect(x: 40, y: 60, width: 800, height: 600))
+    }
+
+    func testRestoreConsumesSavedFrameAfterSingleUse() throws {
+        let screen = makeScreen(id: "main", index: 1, name: "Main", frame: CGRect(x: 0, y: 0, width: 1000, height: 800))
+        let backend = TestAXWindowMutationBackend(
+            focusedWindow: AXWindowMutationSnapshot(
+                identity: WindowLayoutIdentity(pid: 1, axWindowID: "focused"),
+                frame: CGRect(x: 10, y: 10, width: 300, height: 200)
+            )
+        )
+        let layoutStore = WindowLayoutStore()
+        layoutStore.recordRestoreFrame(CGRect(x: 30, y: 40, width: 500, height: 400), for: backend.currentSnapshot.identity)
+        let service = AXWindowMutationService(
+            backend: backend,
+            screenProvider: TestScreenProvider(screens: [screen]),
+            displayGraphResolver: DisplayGraphResolver(),
+            layoutStore: layoutStore
+        )
+
+        try service.restoreFocusedWindow()
+
+        XCTAssertEqual(backend.setFrames.last?.1, CGRect(x: 30, y: 40, width: 500, height: 400))
+        XCTAssertThrowsError(try service.restoreFocusedWindow()) { error in
+            XCTAssertEqual(error as? AXWindowMutationError, .noStoredRestoreFrame)
+        }
+    }
+
     func testMoveFailsWithoutAccessibilityPermission() {
         let backend = TestAXWindowMutationBackend(focusedWindowError: .accessibilityPermissionDenied)
         let service = AXWindowMutationService(
@@ -102,6 +158,20 @@ final class AXWindowMutationServiceTests: XCTestCase {
         )
 
         XCTAssertThrowsError(try service.moveFocusedWindow(in: .left)) { error in
+            XCTAssertEqual(error as? AXWindowMutationError, .accessibilityPermissionDenied)
+        }
+    }
+
+    func testToggleMaximizeFailsWithoutAccessibilityPermission() {
+        let backend = TestAXWindowMutationBackend(focusedWindowError: .accessibilityPermissionDenied)
+        let service = AXWindowMutationService(
+            backend: backend,
+            screenProvider: TestScreenProvider(screens: []),
+            displayGraphResolver: DisplayGraphResolver(),
+            layoutStore: WindowLayoutStore()
+        )
+
+        XCTAssertThrowsError(try service.toggleMaximizeFocusedWindow()) { error in
             XCTAssertEqual(error as? AXWindowMutationError, .accessibilityPermissionDenied)
         }
     }

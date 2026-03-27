@@ -20,11 +20,14 @@ func makeScreen(
 
 final class TestHotkeyRegistrar: HotkeyRegistering {
     private let failingHotkeys: Set<GlobalHotkey>
+    private let enforcesUniqueHotkeys: Bool
     private(set) var unregisterCalls: [UInt32] = []
     private var dispatcher: (@Sendable (UInt32) -> Void)?
+    private var registeredHotkeysByIdentifier: [UInt32: GlobalHotkey] = [:]
 
-    init(failingHotkeys: Set<GlobalHotkey> = []) {
+    init(failingHotkeys: Set<GlobalHotkey> = [], enforcesUniqueHotkeys: Bool = false) {
         self.failingHotkeys = failingHotkeys
+        self.enforcesUniqueHotkeys = enforcesUniqueHotkeys
     }
 
     func installEventHandler(_ dispatcher: @escaping @Sendable (UInt32) -> Void) -> Result<Void, HotkeyRegistryError> {
@@ -41,11 +44,21 @@ final class TestHotkeyRegistrar: HotkeyRegistering {
             )
         }
 
+        if enforcesUniqueHotkeys,
+            registeredHotkeysByIdentifier.contains(where: { $0.key != identifier && $0.value == hotkey }) {
+            return .failure(
+                HotkeyRegistryError(reason: "The hotkey \(hotkey.displayName) is already registered.")
+            )
+        }
+
+        registeredHotkeysByIdentifier[identifier] = hotkey
+
         return .success(())
     }
 
     func unregister(identifier: UInt32) {
         unregisterCalls.append(identifier)
+        registeredHotkeysByIdentifier[identifier] = nil
     }
 
     func invoke(identifier: UInt32) {

@@ -42,7 +42,7 @@ final class RuntimeCoordinator: RuntimeCoordinating {
         guard hasStarted == false else { return }
         hasStarted = true
         hotkeyRegistry.start()
-        reconcileStatus()
+        bootstrapRuntimeIfNeeded()
     }
 
     func stop() {
@@ -95,10 +95,32 @@ final class RuntimeCoordinator: RuntimeCoordinating {
     }
 
     func applySettings(_ settings: RuntimeSettings) {
+        let previousSettings = self.settings
         self.settings = settings
 
         guard settings.isEnabled else {
             stop()
+            return
+        }
+
+        guard hasStarted else {
+            reconcileStatus()
+            return
+        }
+
+        if previousSettings.isEnabled == false {
+            bootstrapRuntimeIfNeeded()
+            return
+        }
+
+        if previousSettings.normalizedScriptFilePath != settings.normalizedScriptFilePath ||
+            previousSettings.showConsoleLogs != settings.showConsoleLogs {
+            if settings.autoReload, settings.normalizedScriptFilePath != nil {
+                reload()
+            } else {
+                stopRuntimeHost()
+                status = .stopped(scriptFilePath: settings.normalizedScriptFilePath)
+            }
             return
         }
 
@@ -112,8 +134,26 @@ final class RuntimeCoordinator: RuntimeCoordinating {
             return
         }
 
-        status = .stopped(scriptFilePath: settings.normalizedScriptFilePath)
+        if runtimeHost.isLoaded, let scriptFilePath = settings.normalizedScriptFilePath {
+            status = .running(scriptFilePath: scriptFilePath)
+        } else {
+            status = .stopped(scriptFilePath: settings.normalizedScriptFilePath)
+        }
         refreshScriptHotkeys()
+    }
+
+    private func bootstrapRuntimeIfNeeded() {
+        guard settings.isEnabled else {
+            reconcileStatus()
+            return
+        }
+
+        guard settings.normalizedScriptFilePath != nil else {
+            reconcileStatus()
+            return
+        }
+
+        reload()
     }
 
     private func refreshScriptHotkeys() {
