@@ -13,6 +13,7 @@ final class AppSessionCoordinator: ObservableObject {
     let appCoordinator: AppCoordinator
     let statusCoordinator: StatusCoordinator
     let settingsCoordinator: SettingsCoordinator
+    let runtimeCoordinator: RuntimeCoordinator
     let launchConfiguration: AppLaunchConfiguration
 
     private let hotkeyService: GlobalHotkeyListening
@@ -24,6 +25,7 @@ final class AppSessionCoordinator: ObservableObject {
     init(
         appCoordinator: AppCoordinator,
         hotkeyService: GlobalHotkeyListening,
+        hotkeyRegistry: HotkeyRegistryManaging,
         settingsStore: SettingsStoring,
         settingsWindowOpener: @escaping @MainActor () -> Void,
         launchConfiguration: AppLaunchConfiguration,
@@ -35,6 +37,10 @@ final class AppSessionCoordinator: ObservableObject {
         self.launchConfiguration = launchConfiguration
         self.statusCoordinator = statusCoordinator
         self.settingsCoordinator = SettingsCoordinator(settingsStore: settingsStore)
+        self.runtimeCoordinator = RuntimeCoordinator(
+            settings: self.settingsCoordinator.settings.runtime,
+            hotkeyRegistry: hotkeyRegistry
+        )
 
         hotkeyService.updateHotkey(settingsCoordinator.settings.hotkey)
 
@@ -61,6 +67,7 @@ final class AppSessionCoordinator: ObservableObject {
         guard hasStarted == false else { return }
         hasStarted = true
         appCoordinator.start()
+        runtimeCoordinator.start()
         statusCoordinator.updateAccessibilityStatus(appCoordinator.accessibilityStatus)
         statusCoordinator.updateHotkeyRegistrationStatus(hotkeyService.registrationStatus)
         appCoordinator.updateSharedAppStatus(statusCoordinator.sharedStatus)

@@ -137,6 +137,7 @@ The target system remains a single macOS app, but its runtime surfaces become:
 Menu Bar Surface
 Launcher Surface
 Settings Surface
+Runtime Surface
 Optional Debug Surface
 ```
 
@@ -157,6 +158,7 @@ Responsible for:
 - compact launcher rendering
 - dropdown list rendering
 - settings window rendering
+- runtime window rendering
 - menu bar menu rendering
 - optional debug window rendering
 
@@ -168,6 +170,7 @@ Responsible for:
 - launcher session lifecycle
 - command routing
 - settings presentation
+- runtime lifecycle management
 - coordination between menu bar, hotkey state, permission state, and launcher state
 
 ### 5.3 Domain Layer
@@ -178,6 +181,7 @@ Responsible for:
 - command suggestion modeling
 - window search and ranking
 - pinyin match scoring
+- automation action descriptors
 - launcher selection semantics
 
 ### 5.4 Platform Layer
@@ -188,6 +192,8 @@ Responsible for:
 - Accessibility permission checks and request flow
 - window discovery
 - window activation
+- window mutation
+- JavaScript runtime hosting
 - screen resolution
 - menu bar integration
 
@@ -197,6 +203,8 @@ Responsible for:
 
 - settings storage
 - usage history storage
+- runtime configuration storage
+- runtime window-state persistence when needed
 - lightweight developer preferences
 
 ## 6. Proposed Runtime Architecture
@@ -251,6 +259,19 @@ Responsibilities:
 - combine permission state and hotkey state
 - provide status model to menu bar, launcher, and settings
 
+### 6.1.5 RuntimeCoordinator
+
+Owns JavaScript runtime lifecycle and automation state.
+
+Responsibilities:
+
+- load persisted runtime configuration
+- create and destroy the JavaScript runtime host
+- load and reload the configured script file
+- translate script-declared hotkeys into registered platform hotkeys
+- surface runtime status, script diagnostics, and registration failures
+- expose runtime state to the runtime window and settings surface
+
 ## 6.2 Surface Controllers
 
 ### 6.2.1 LauncherWindowController
@@ -271,9 +292,19 @@ Responsibilities:
 - create the status bar item
 - update icon/tooltip/menu based on shared app status
 - open settings
+- open runtime configuration when supported
 - expose developer utilities when appropriate
 
-### 6.2.3 DebugWindowController
+### 6.2.3 RuntimeWindowController
+
+Responsibilities:
+
+- host the runtime configuration surface
+- present runtime status, script path, and load errors
+- present the currently active script hotkey registrations
+- expose reload and stop actions
+
+### 6.2.4 DebugWindowController
 
 Responsibilities:
 
@@ -333,6 +364,7 @@ Input rules:
 - partial commands such as `/w` filter command suggestions
 - completed `/win ` returns to window-search mode using the remaining input
 - `/settings` is an action command, not a search command
+- `/runtime` is an action command, not a search command
 
 ## 7.3 Keyboard Rules
 
@@ -356,6 +388,7 @@ Current command set:
 
 - `/win`
 - `/settings`
+- `/runtime`
 
 ## 8.2 Command Suggestion Model
 
@@ -372,12 +405,18 @@ struct CommandSuggestion: Equatable, Identifiable {
 enum LauncherCommandAction: Equatable {
     case completeInput(replacement: String)
     case openSettings
+    case openRuntime
 }
 ```
 
 `/win` should usually complete the input to `/win `.
 
 `/settings` may either complete or trigger open immediately, but the implementation should preserve one stable behavior. Current product preference is:
+
+- `Tab` completes
+- `Enter` executes
+
+`/runtime` should follow the same interaction convention:
 
 - `Tab` completes
 - `Enter` executes
@@ -391,6 +430,7 @@ The parser should support:
 - bare input as default window search
 - explicit `/win`
 - explicit `/settings`
+- explicit `/runtime`
 - stable rejection of unknown commands
 
 Suggested command model:
@@ -399,6 +439,7 @@ Suggested command model:
 enum QueryCommand: Equatable {
     case win
     case settings
+    case runtime
     case unknown(String)
 }
 ```
@@ -465,7 +506,19 @@ Suggested shape:
 ```swift
 struct UserSettings: Codable, Equatable {
     var launcherHotkey: HotkeyDescriptor
+    var runtime: RuntimeSettings
     var showDebugWindowOnLaunch: Bool
+}
+```
+
+Suggested runtime settings shape:
+
+```swift
+struct RuntimeSettings: Codable, Equatable {
+    var isEnabled: Bool
+    var scriptFilePath: String?
+    var autoReload: Bool
+    var showConsoleLogs: Bool
 }
 ```
 
@@ -488,6 +541,15 @@ This state should flow into:
 - menu bar status
 - startup diagnostics
 
+The runtime hotkey subsystem should be designed as a registry rather than a single mutable hotkey slot.
+
+Required consequences:
+
+- the launcher hotkey remains a first-class registration
+- script-defined hotkeys can be added and removed independently
+- registration failure must identify which hotkey failed
+- a script reload can replace all runtime-owned hotkeys without disturbing the launcher hotkey
+
 ## 10.3 Shared App Status
 
 Suggested shape:
@@ -500,6 +562,20 @@ enum AppStatus: Equatable {
 }
 ```
 
+Runtime status should remain adjacent to app status, but separate from it.
+
+Suggested shape:
+
+```swift
+enum RuntimeStatus: Equatable {
+    case disabled
+    case idle
+    case loading
+    case running(registeredHotkeyCount: Int)
+    case failed(message: String)
+}
+```
+
 ## 11. Permission Design
 
 Accessibility remains the only required permission in the current product phase.
@@ -509,6 +585,7 @@ Launcher behavior when permission is missing:
 - do not show ordinary window results
 - show an unavailable state with guidance
 - still allow settings access
+- still allow runtime configuration access
 
 Settings behavior:
 
@@ -516,11 +593,146 @@ Settings behavior:
 - show `Request Permission`
 - allow user to re-check status after system interaction
 
-## 12. Persistence Design
+Runtime behavior:
+
+- script hotkeys must not execute window actions when required permission is missing
+- runtime failure caused by missing permission should be visible in the runtime surface
+- launcher and runtime should share the same underlying permission truth rather than diverging
+
+## 12. Automation Runtime Design
+
+The automation runtime should be implemented as a bounded host environment rather than a general plugin platform.
+
+Initial recommendation:
+
+- use `JavaScriptCore`
+- expose a small host API surface
+- keep script execution owned by the app
+- avoid dependency on Node.js or package-manager semantics in the initial release
+
+### 12.1 JavaScript Host Boundary
+
+The host should provide:
+
+- script loading from a configured file path
+- exception capture and formatting
+- console forwarding into app diagnostics when enabled
+- host-function registration for hotkeys and window actions
+
+Suggested ownership:
+
+```swift
+protocol JavaScriptRuntimeHosting: AnyObject {
+    func loadScript(at path: String) throws -> ScriptRegistrationSnapshot
+    func stop()
+}
+```
+
+The runtime host should not own persistence, UI, or hotkey registration policy directly.
+
+### 12.2 Hotkey Registry Design
+
+The current hotkey implementation is too narrow because it assumes one mutable global shortcut.
+
+The revised platform layer should expose a registry abstraction that supports:
+
+- one launcher-owned registration
+- many runtime-owned registrations
+- per-registration status
+- replace-all behavior for runtime reload
+- deterministic dispatch from the system hotkey event into the owning callback
+
+Suggested shape:
+
+```swift
+protocol HotkeyRegistry: AnyObject {
+    func register(_ request: HotkeyRegistrationRequest, handler: @escaping @MainActor () -> Void) -> HotkeyRegistrationResult
+    func unregister(_ token: HotkeyRegistrationToken)
+    func unregisterAll(in namespace: HotkeyNamespace)
+}
+```
+
+The launcher hotkey should become a client of the registry, not a special implementation path outside it.
+
+### 12.3 Window Mutation Design
+
+Window activation and window mutation should remain separate concerns.
+
+Add a focused-window mutation service responsible for:
+
+- finding the currently focused window
+- reading and writing AX position and size
+- persisting temporary restore frames for maximize and restore
+- translating directional display movement into target geometry
+
+Suggested shape:
+
+```swift
+protocol WindowMutating: AnyObject {
+    func moveFocusedWindow(in direction: DisplayDirection) throws
+    func maximizeFocusedWindow() throws
+    func restoreFocusedWindow() throws
+    func toggleMaximizeFocusedWindow() throws
+}
+```
+
+### 12.4 Directional Display Resolution
+
+Directional display movement must be based on screen geometry, not display enumeration order.
+
+Expected algorithm:
+
+1. resolve the focused window frame and its current display
+2. enumerate all other displays
+3. filter displays whose frame lies in the requested direction
+4. choose the nearest valid display by directional distance, preferring overlap on the perpendicular axis when practical
+5. map the window frame into the target display while preserving relative placement as much as possible
+6. clamp the final frame into the target display's visible frame
+
+This algorithm should be shared by runtime actions and any future built-in directional move commands.
+
+### 12.5 Maximize And Restore Strategy
+
+The initial maximize implementation should not depend on native zoom behavior.
+
+Recommended behavior:
+
+- maximize writes the focused window into the current display's visible frame
+- restore reads the last stored non-maximized frame for that window
+- toggle chooses between those two states
+- restore frames should be keyed by a stable window identity derived from pid and accessibility window identity
+
+This approach trades perfect app-specific semantics for predictability across a broader range of applications.
+
+### 12.6 Runtime API Surface
+
+The initial JavaScript API should remain small.
+
+Suggested surface:
+
+```javascript
+switch.hotkey.register("alt+shift+left", () => {
+  switch.window.moveFocusedToDisplay("left");
+});
+
+switch.hotkey.register("alt+shift+f", () => {
+  switch.window.toggleMaximizeFocused();
+});
+```
+
+The host API should prefer focused-window operations in the first release.
+
+Do not begin with:
+
+- arbitrary window object handles passed into JavaScript
+- open-ended search APIs inside the script runtime
+- unrestricted async execution models
+
+## 13. Persistence Design
 
 Two persisted stores are required.
 
-## 12.1 Settings Store
+## 13.1 Settings Store
 
 Stores:
 
@@ -532,7 +744,7 @@ Recommendation:
 - JSON or `UserDefaults` is acceptable for initial delivery
 - keep the store abstracted behind a protocol so migration remains easy
 
-## 12.2 Usage History Store
+## 13.2 Usage History Store
 
 The existing history concept remains valid.
 
@@ -540,7 +752,7 @@ Additional note:
 
 - history should remain separate from settings storage
 
-## 13. Proposed Code Organization
+## 14. Proposed Code Organization
 
 The current `WindowSwitcher/` directory structure can be preserved with additions and some responsibility shifts.
 
@@ -612,7 +824,7 @@ WindowSwitcher/
       RootDebugView.swift
 ```
 
-## 14. Required Implementation Tasks
+## 15. Required Implementation Tasks
 
 These tasks represent architecture work implied by the new product shape.
 
@@ -665,9 +877,9 @@ These tasks represent architecture work implied by the new product shape.
 - add menu actions for settings and quit
 - add tooltip or equivalent lightweight status hint
 
-## 15. Testing Strategy
+## 16. Testing Strategy
 
-## 15.1 Unit Tests
+## 16.1 Unit Tests
 
 Add or expand coverage for:
 
@@ -679,7 +891,7 @@ Add or expand coverage for:
 - app status derivation
 - hotkey settings persistence
 
-## 15.2 Integration Tests
+## 16.2 Integration Tests
 
 Add or expand coverage for:
 
@@ -689,7 +901,7 @@ Add or expand coverage for:
 - unavailable launcher state when permission is missing
 - hotkey re-registration after settings update
 
-## 15.3 Manual Validation Matrix
+## 16.3 Manual Validation Matrix
 
 Must manually validate:
 
@@ -706,7 +918,7 @@ Must manually validate:
 - Accessibility missing flow
 - shortcut reconfiguration flow
 
-## 16. Technical Risks
+## 17. Technical Risks
 
 ### 16.1 Menu Bar And Background App Behavior
 
@@ -753,7 +965,7 @@ Mitigation:
 - model launcher state explicitly
 - keep command routing separate from search logic
 
-## 17. Migration Guidance
+## 18. Migration Guidance
 
 Recommended migration order:
 

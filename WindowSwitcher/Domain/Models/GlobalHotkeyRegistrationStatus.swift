@@ -1,6 +1,6 @@
 import Foundation
 
-enum GlobalHotkeyRegistrationStatus: Equatable {
+enum HotkeyRegistrationStatus: Equatable, Sendable {
     case inactive(hotkey: GlobalHotkey)
     case registered(hotkey: GlobalHotkey)
     case unavailable(hotkey: GlobalHotkey, reason: String)
@@ -50,3 +50,5 @@ enum GlobalHotkeyRegistrationStatus: Equatable {
         }
     }
 }
+
+typealias GlobalHotkeyRegistrationStatus = HotkeyRegistrationStatus

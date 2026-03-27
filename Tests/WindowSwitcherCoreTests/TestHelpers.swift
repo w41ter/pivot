@@ -1,6 +1,35 @@
 import CoreGraphics
 @testable import WindowSwitcherCore
 
+final class TestHotkeyRegistrar: HotkeyRegistering {
+    private let failingHotkeys: Set<GlobalHotkey>
+    private(set) var unregisterCalls: [UInt32] = []
+
+    init(failingHotkeys: Set<GlobalHotkey> = []) {
+        self.failingHotkeys = failingHotkeys
+    }
+
+    func installEventHandler(_ dispatcher: @escaping @Sendable (UInt32) -> Void) -> Result<Void, HotkeyRegistryError> {
+        .success(())
+    }
+
+    func uninstallEventHandler() {}
+
+    func register(hotkey: GlobalHotkey, identifier: UInt32) -> Result<Void, HotkeyRegistryError> {
+        if failingHotkeys.contains(hotkey) {
+            return .failure(
+                HotkeyRegistryError(reason: "The hotkey \(hotkey.displayName) could not be registered.")
+            )
+        }
+
+        return .success(())
+    }
+
+    func unregister(identifier: UInt32) {
+        unregisterCalls.append(identifier)
+    }
+}
+
 func makeWindow(
     id: String,
     appName: String,

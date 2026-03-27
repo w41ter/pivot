@@ -34,7 +34,7 @@ struct HotkeyModifiers: OptionSet, Codable, Hashable, Sendable {
     }
 }
 
-enum HotkeyKey: String, Codable, CaseIterable, Identifiable, Sendable {
+enum HotkeyKey: String, Codable, CaseIterable, Identifiable, Hashable, Sendable {
     case space
     case a
     case b
@@ -135,7 +135,7 @@ enum HotkeyKey: String, Codable, CaseIterable, Identifiable, Sendable {
     }
 }
 
-struct GlobalHotkey: Equatable, Codable, Sendable {
+struct GlobalHotkey: Equatable, Hashable, Codable, Sendable {
     let key: HotkeyKey
     let modifiers: HotkeyModifiers
 
@@ -155,6 +155,29 @@ struct GlobalHotkey: Equatable, Codable, Sendable {
 
 struct UserSettings: Codable, Equatable, Sendable {
     var hotkey: GlobalHotkey
+    var runtime: RuntimeSettings
 
-    static let `default` = UserSettings(hotkey: .overlayToggle)
+    static let `default` = UserSettings(
+        hotkey: .overlayToggle,
+        runtime: .default
+    )
+
+    init(
+        hotkey: GlobalHotkey = .overlayToggle,
+        runtime: RuntimeSettings = .default
+    ) {
+        self.hotkey = hotkey
+        self.runtime = runtime
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case hotkey
+        case runtime
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        hotkey = try container.decodeIfPresent(GlobalHotkey.self, forKey: .hotkey) ?? .overlayToggle
+        runtime = try container.decodeIfPresent(RuntimeSettings.self, forKey: .runtime) ?? .default
+    }
 }

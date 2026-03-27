@@ -29,7 +29,7 @@ The product is optimized for users who frequently switch among many open windows
 
 ## 3. Product Modes
 
-The product has two user-visible modes and one developer-facing mode.
+The product has three user-visible modes and one developer-facing mode.
 
 ### 3.1 Background Launcher Mode
 
@@ -59,7 +59,25 @@ Settings entry points:
 - `/settings` from the launcher
 - the standard macOS Settings scene for direct access
 
-### 3.3 Debug Window Mode
+### 3.3 Runtime Mode
+
+The product includes a dedicated runtime configuration window for user-authored automation scripts.
+
+The runtime window is used to:
+
+- enable or disable the automation runtime
+- choose the JavaScript file to load
+- inspect runtime load status
+- inspect script registration status and errors
+- review the hotkeys currently registered by the script
+- reload the runtime after script edits when needed
+
+Runtime entry points:
+
+- `/runtime` from the launcher
+- a Runtime section within the settings surface when practical
+
+### 3.4 Debug Window Mode
 
 The existing larger window-based UI may remain available for debugging and development workflows.
 
@@ -141,7 +159,25 @@ If required permission is missing, the settings window should make that obvious 
 
 The settings window may include a developer-oriented area for debug-only controls, but those controls must remain clearly separated from normal end-user settings.
 
-## 5.3 Menu Bar Item
+## 5.3 Runtime Window
+
+The runtime window is the persistent configuration surface for scripting and automation.
+
+At minimum, it must provide:
+
+- runtime enabled or disabled state
+- current runtime status
+- script file path display and editing affordance
+- a clear reload action
+- a clear stop action
+- visible script error reporting
+- visible list of hotkeys registered by the current script
+
+The runtime window should make it obvious whether the currently selected script is loaded successfully, failed to load, or is disabled.
+
+The runtime window is not a general-purpose IDE. It is a configuration and diagnostics surface for a user-supplied script file.
+
+## 5.4 Menu Bar Item
 
 The product should expose a persistent menu bar item.
 
@@ -150,6 +186,7 @@ The menu bar item is used to:
 - show that the app is running
 - expose current product status at a glance
 - provide a Settings entry
+- provide a Runtime entry when automation support is enabled in the product
 - provide basic utility actions such as quit when needed
 
 Hovering over the menu bar item should help the user understand current status through standard macOS affordances such as tooltip text when practical.
@@ -214,7 +251,7 @@ Supported behavior:
 - typing updates results in real time
 - the first selectable result is highlighted by default when results exist
 - result filtering happens while the launcher is open
-- when the user types `/`, the dropdown may switch to command suggestions such as `/win` and `/settings`
+- when the user types `/`, the dropdown may switch to command suggestions such as `/win`, `/settings`, and `/runtime`
 - command suggestions should include a short inline description of the action they perform
 
 ## 7.3 Query Semantics
@@ -226,6 +263,7 @@ The product should support both of the following forms:
 - plain input as the default window-search path
 - `/win` as the explicit window-search command for compatibility and future expansion
 - `/settings` as a command that opens the settings window
+- `/runtime` as a command that opens the runtime configuration window
 
 Command discovery behavior:
 
@@ -325,7 +363,80 @@ This must work across multiple displays in normal use.
 
 Success means the chosen window becomes the usable frontmost target, not merely that the application becomes active.
 
-## 11. Permissions
+## 11. Automation Runtime
+
+The product supports an optional JavaScript runtime for advanced user automation.
+
+The runtime exists to let users register global hotkeys and run bounded window-management actions from script callbacks.
+
+The runtime is an advanced capability, not the primary interaction model. The default product experience remains launcher-first window switching.
+
+### 11.1 Runtime Model
+
+The runtime must support:
+
+- one configured JavaScript entry file per user profile
+- runtime enable and disable control
+- runtime reload without requiring full app restart
+- runtime status reporting
+- script error reporting
+- hotkey registration from JavaScript
+
+The initial scripting surface should remain intentionally small and stable.
+
+### 11.2 Supported Initial Script Actions
+
+The first runtime release must support these user-visible actions:
+
+- move the focused window to the display on the left
+- move the focused window to the display on the right
+- move the focused window to the display above
+- move the focused window to the display below
+- maximize the focused window within the current display's usable area
+- restore the focused window from that maximized state
+- toggle maximize and restore for the focused window
+
+These actions should be callable from JavaScript callbacks registered to global hotkeys.
+
+### 11.3 Directional Display Movement
+
+Directional movement must follow the physical arrangement of displays rather than a fixed display index.
+
+Rules:
+
+- `left`, `right`, `up`, and `down` refer to the neighboring display in that geometric direction
+- the product should choose the nearest display whose frame lies in the requested direction
+- if no neighboring display exists in that direction, the action should do nothing and remain safe
+- moving a window between displays should preserve size when practical
+- moving a window between displays should preserve relative on-screen placement when practical
+- the moved window must end fully inside the target display's usable area
+
+This behavior should feel similar to directional monitor movement in tiling or desktop-shell environments.
+
+### 11.4 Maximize And Restore Semantics
+
+The initial maximize behavior is a window-layout action, not macOS full screen.
+
+Rules:
+
+- maximize should resize the window to fill the current display's usable area
+- restore should return the window to the last non-maximized frame recorded by the product
+- toggle maximize should maximize when the window is not currently maximized by this product and restore when it is
+- the product should not require app-specific support for native zoom semantics in the initial release
+
+### 11.5 Runtime Safety And Scope
+
+The runtime should expose only a bounded host API in the initial release.
+
+Non-goals for the first runtime release:
+
+- arbitrary plugin installation flows
+- package-manager integration
+- unrestricted system automation beyond the host APIs
+- a broad window-query language inside JavaScript
+- cross-process scripting compatibility promises beyond documented host APIs
+
+## 12. Permissions
 
 The product depends on macOS permissions to inspect and activate windows reliably.
 
@@ -338,6 +449,7 @@ Permission rules:
 - settings must show whether the required permission is granted
 - when permission is missing, the UI must show a clear `Request Permission` action
 - the product must not pretend window search or activation is fully available when permission is missing
+- the automation runtime must obey the same permission constraints as the core window-management features
 
 Launcher state guidance:
 
@@ -346,7 +458,7 @@ Launcher state guidance:
 
 If permission is unavailable, the product should fail clearly and locally rather than behaving inconsistently.
 
-## 12. Product Principles
+## 13. Product Principles
 
 The following principles should guide product decisions:
 
@@ -359,8 +471,9 @@ The following principles should guide product decisions:
 7. debug UI must not leak into the default user workflow
 8. command discovery should be learnable from the launcher itself
 9. different launcher states must be clearly distinguishable
+10. advanced automation must remain powerful without making the default product feel like a scripting tool
 
-## 13. Performance Expectations
+## 14. Performance Expectations
 
 Target experience:
 
@@ -371,13 +484,14 @@ Target experience:
 
 The launcher should feel materially faster than using `Cmd-Tab` followed by manual visual search.
 
-## 14. Constraints And Non-Goals
+## 15. Constraints And Non-Goals
 
 Current constraints:
 
 - macOS only
 - dependent on platform permission behavior
 - some metadata may be unavailable or inconsistent across applications
+- some applications may expose limited or inconsistent window movement or resize behavior through Accessibility APIs
 
 Current non-goals:
 
@@ -386,8 +500,9 @@ Current non-goals:
 - general command palette behavior outside window switching
 - cross-platform support in the current product phase
 - advanced boolean query language
+- a fully general automation platform in the first runtime release
 
-## 15. Future Expansion
+## 16. Future Expansion
 
 This product structure leaves room for future additions such as:
 
@@ -395,10 +510,11 @@ This product structure leaves room for future additions such as:
 - more commands in the same launcher
 - richer ranking based on usage history
 - app-specific metadata enrichments
+- additional documented runtime APIs once the initial bounded scripting surface proves reliable
 
 Any future expansion must preserve the default compact launcher interaction unless this document is explicitly changed.
 
-## 16. Change Management
+## 17. Change Management
 
 When product behavior changes, update this document by changing the relevant sections directly.
 

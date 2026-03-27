@@ -46,6 +46,12 @@
 		A00000000000000000000074 /* SharedAppStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000075 /* SharedAppStatus.swift */; };
 		A00000000000000000000076 /* PhoneticEncoding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000077 /* PhoneticEncoding.swift */; };
 		A00000000000000000000078 /* WindowSearchIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000079 /* WindowSearchIndex.swift */; };
+		A0000000000000000000007A /* RuntimeCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000080 /* RuntimeCoordinator.swift */; };
+		A0000000000000000000007B /* RuntimeLoadError.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000081 /* RuntimeLoadError.swift */; };
+		A0000000000000000000007C /* RuntimeSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000082 /* RuntimeSettings.swift */; };
+		A0000000000000000000007D /* RuntimeStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000083 /* RuntimeStatus.swift */; };
+		A0000000000000000000007E /* ScriptHotkeyRegistration.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000084 /* ScriptHotkeyRegistration.swift */; };
+		A0000000000000000000007F /* HotkeyRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000085 /* HotkeyRegistry.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -90,6 +96,12 @@
 		A00000000000000000000075 /* SharedAppStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedAppStatus.swift; sourceTree = "<group>"; };
 		A00000000000000000000077 /* PhoneticEncoding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneticEncoding.swift; sourceTree = "<group>"; };
 		A00000000000000000000079 /* WindowSearchIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowSearchIndex.swift; sourceTree = "<group>"; };
+		A00000000000000000000080 /* RuntimeCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuntimeCoordinator.swift; sourceTree = "<group>"; };
+		A00000000000000000000081 /* RuntimeLoadError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuntimeLoadError.swift; sourceTree = "<group>"; };
+		A00000000000000000000082 /* RuntimeSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuntimeSettings.swift; sourceTree = "<group>"; };
+		A00000000000000000000083 /* RuntimeStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuntimeStatus.swift; sourceTree = "<group>"; };
+		A00000000000000000000084 /* ScriptHotkeyRegistration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptHotkeyRegistration.swift; sourceTree = "<group>"; };
+		A00000000000000000000085 /* HotkeyRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyRegistry.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -203,6 +215,7 @@
 			children = (
 				A00000000000000000000024 /* AppCoordinator.swift */,
 				A0000000000000000000006A /* AppSessionCoordinator.swift */,
+				A00000000000000000000080 /* RuntimeCoordinator.swift */,
 				A00000000000000000000070 /* SettingsCoordinator.swift */,
 				A00000000000000000000068 /* StatusCoordinator.swift */,
 				A0000000000000000000004C /* WindowMetadataResolver.swift */,
@@ -227,7 +240,11 @@
 				A00000000000000000000064 /* AppStatus.swift */,
 				A00000000000000000000045 /* DiscoveredWindow.swift */,
 				A00000000000000000000066 /* GlobalHotkeyRegistrationStatus.swift */,
+				A00000000000000000000081 /* RuntimeLoadError.swift */,
+				A00000000000000000000082 /* RuntimeSettings.swift */,
+				A00000000000000000000083 /* RuntimeStatus.swift */,
 				A00000000000000000000043 /* ScreenDescriptor.swift */,
+				A00000000000000000000084 /* ScriptHotkeyRegistration.swift */,
 				A00000000000000000000075 /* SharedAppStatus.swift */,
 				A0000000000000000000006E /* UserSettings.swift */,
 				A0000000000000000000005C /* UsageHistory.swift */,
@@ -274,6 +291,7 @@
 			isa = PBXGroup;
 			children = (
 				A00000000000000000000040 /* GlobalHotkeyService.swift */,
+				A00000000000000000000085 /* HotkeyRegistry.swift */,
 			);
 			path = Hotkey;
 			sourceTree = "<group>";
@@ -407,6 +425,12 @@
 				A00000000000000000000069 /* AppSessionCoordinator.swift in Sources */,
 				A0000000000000000000006B /* AppLaunchConfiguration.swift in Sources */,
 				A0000000000000000000006D /* UserSettings.swift in Sources */,
+				A0000000000000000000007A /* RuntimeCoordinator.swift in Sources */,
+				A0000000000000000000007B /* RuntimeLoadError.swift in Sources */,
+				A0000000000000000000007C /* RuntimeSettings.swift in Sources */,
+				A0000000000000000000007D /* RuntimeStatus.swift in Sources */,
+				A0000000000000000000007E /* ScriptHotkeyRegistration.swift in Sources */,
+				A0000000000000000000007F /* HotkeyRegistry.swift in Sources */,
 				A0000000000000000000006F /* SettingsCoordinator.swift in Sources */,
 				A00000000000000000000071 /* SettingsStore.swift in Sources */,
 				A00000000000000000000074 /* SharedAppStatus.swift in Sources */,

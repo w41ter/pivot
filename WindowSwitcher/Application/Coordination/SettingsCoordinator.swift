@@ -17,4 +17,10 @@ final class SettingsCoordinator: ObservableObject {
         settings.hotkey = hotkey
         settingsStore.save(settings)
     }
+
+    func updateRuntimeSettings(_ runtime: RuntimeSettings) {
+        guard settings.runtime != runtime else { return }
+        settings.runtime = runtime
+        settingsStore.save(settings)
+    }
 }

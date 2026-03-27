@@ -12,7 +12,8 @@ struct WindowSwitcherApp: App {
         let settingsStore = UserDefaultsSettingsStore()
         let overlayWindowController = OverlayWindowController()
         let permissionService = AccessibilityPermissionService()
-        let hotkeyService = GlobalHotkeyService()
+        let hotkeyRegistry = HotkeyRegistry()
+        let hotkeyService = GlobalHotkeyService(registry: hotkeyRegistry)
         let screenService = ScreenService()
         let windowDiscoveryService = AXWindowDiscoveryService()
         let metadataResolver = WindowMetadataResolver(screenService: screenService)
@@ -37,6 +38,7 @@ struct WindowSwitcherApp: App {
         let sessionCoordinator = AppSessionCoordinator(
             appCoordinator: coordinator,
             hotkeyService: hotkeyService,
+            hotkeyRegistry: hotkeyRegistry,
             settingsStore: settingsStore,
             settingsWindowOpener: openSettingsWindow,
             launchConfiguration: launchConfiguration
