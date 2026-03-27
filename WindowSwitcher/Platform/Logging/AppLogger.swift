@@ -8,4 +8,5 @@ enum AppLogger {
     static let coordination = Logger(subsystem: subsystem, category: "coordination")
     static let ui = Logger(subsystem: subsystem, category: "ui")
     static let platform = Logger(subsystem: subsystem, category: "platform")
+    static let runtime = Logger(subsystem: subsystem, category: "runtime")
 }

@@ -20,15 +20,21 @@ final class RuntimeCoordinator: RuntimeCoordinating {
     @Published private(set) var scriptHotkeys: [ScriptHotkeyRegistration] = []
 
     private let hotkeyRegistry: HotkeyRegistryManaging
+    private let runtimeHost: JavaScriptRuntimeHosting
     private var hasStarted = false
 
     init(
         settings: RuntimeSettings,
-        hotkeyRegistry: HotkeyRegistryManaging
+        hotkeyRegistry: HotkeyRegistryManaging,
+        runtimeHost: JavaScriptRuntimeHosting
     ) {
         self.settings = settings
         self.hotkeyRegistry = hotkeyRegistry
+        self.runtimeHost = runtimeHost
         self.status = settings.isEnabled ? .stopped(scriptFilePath: settings.normalizedScriptFilePath) : .disabled
+        self.runtimeHost.onRuntimeError = { [weak self] error in
+            self?.handleRuntimeError(error)
+        }
         refreshScriptHotkeys()
     }
 
@@ -40,6 +46,7 @@ final class RuntimeCoordinator: RuntimeCoordinating {
     }
 
     func stop() {
+        runtimeHost.stop()
         hotkeyRegistry.replaceRegistrations(in: .runtime, with: [])
         refreshScriptHotkeys()
 
@@ -57,8 +64,7 @@ final class RuntimeCoordinator: RuntimeCoordinating {
         }
 
         guard let scriptFilePath = settings.normalizedScriptFilePath else {
-            hotkeyRegistry.replaceRegistrations(in: .runtime, with: [])
-            refreshScriptHotkeys()
+            stopRuntimeHost()
             status = .failed(
                 scriptFilePath: nil,
                 error: .missingScriptFilePath
@@ -66,13 +72,26 @@ final class RuntimeCoordinator: RuntimeCoordinating {
             return
         }
 
-        hotkeyRegistry.replaceRegistrations(in: .runtime, with: [])
-        refreshScriptHotkeys()
+        stopRuntimeHost()
         status = .loading(scriptFilePath: scriptFilePath)
 
-        // The JavaScript host is introduced in a later milestone. For now the
-        // coordinator settles into a configured-but-stopped state after reload.
-        status = .stopped(scriptFilePath: scriptFilePath)
+        do {
+            try runtimeHost.reloadScript(
+                from: scriptFilePath,
+                options: RuntimeHostLoadOptions(
+                    forwardConsoleLogs: settings.showConsoleLogs
+                )
+            )
+            refreshScriptHotkeys()
+            status = .running(scriptFilePath: scriptFilePath)
+        } catch let error as RuntimeLoadError {
+            refreshScriptHotkeys()
+            status = .failed(scriptFilePath: scriptFilePath, error: error)
+        } catch {
+            let runtimeError = RuntimeLoadError.loadFailed(message: error.localizedDescription)
+            refreshScriptHotkeys()
+            status = .failed(scriptFilePath: scriptFilePath, error: runtimeError)
+        }
     }
 
     func applySettings(_ settings: RuntimeSettings) {
@@ -99,5 +118,19 @@ final class RuntimeCoordinator: RuntimeCoordinating {
 
     private func refreshScriptHotkeys() {
         scriptHotkeys = hotkeyRegistry.registrations(in: .runtime).map(ScriptHotkeyRegistration.init)
+    }
+
+    private func stopRuntimeHost() {
+        runtimeHost.stop()
+        hotkeyRegistry.replaceRegistrations(in: .runtime, with: [])
+        refreshScriptHotkeys()
+    }
+
+    private func handleRuntimeError(_ error: RuntimeLoadError) {
+        status = .failed(
+            scriptFilePath: settings.normalizedScriptFilePath,
+            error: error
+        )
+        refreshScriptHotkeys()
     }
 }

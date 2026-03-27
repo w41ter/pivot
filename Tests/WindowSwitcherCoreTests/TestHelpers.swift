@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 @testable import WindowSwitcherCore
 
 func makeScreen(
@@ -20,13 +21,15 @@ func makeScreen(
 final class TestHotkeyRegistrar: HotkeyRegistering {
     private let failingHotkeys: Set<GlobalHotkey>
     private(set) var unregisterCalls: [UInt32] = []
+    private var dispatcher: (@Sendable (UInt32) -> Void)?
 
     init(failingHotkeys: Set<GlobalHotkey> = []) {
         self.failingHotkeys = failingHotkeys
     }
 
     func installEventHandler(_ dispatcher: @escaping @Sendable (UInt32) -> Void) -> Result<Void, HotkeyRegistryError> {
-        .success(())
+        self.dispatcher = dispatcher
+        return .success(())
     }
 
     func uninstallEventHandler() {}
@@ -43,6 +46,93 @@ final class TestHotkeyRegistrar: HotkeyRegistering {
 
     func unregister(identifier: UInt32) {
         unregisterCalls.append(identifier)
+    }
+
+    func invoke(identifier: UInt32) {
+        dispatcher?(identifier)
+    }
+}
+
+@MainActor
+final class TestJavaScriptRuntimeHost: JavaScriptRuntimeHosting {
+    var isLoaded = false
+    var onRuntimeError: (@MainActor @Sendable (RuntimeLoadError) -> Void)?
+    var loadCalls: [(path: String, options: RuntimeHostLoadOptions)] = []
+    var stopCallCount = 0
+    var loadError: RuntimeLoadError?
+
+    func loadScript(from path: String, options: RuntimeHostLoadOptions) throws {
+        loadCalls.append((path, options))
+        if let loadError {
+            throw loadError
+        }
+        isLoaded = true
+    }
+
+    func reloadScript(from path: String, options: RuntimeHostLoadOptions) throws {
+        try loadScript(from: path, options: options)
+    }
+
+    func stop() {
+        stopCallCount += 1
+        isLoaded = false
+    }
+}
+
+final class TestWindowMutationService: WindowMutating {
+    enum Operation: Equatable {
+        case move(DisplayDirection)
+        case maximize
+        case restore
+        case toggleMaximize
+    }
+
+    var operations: [Operation] = []
+    var error: Error?
+    var focusedTarget = WindowMutationTarget(
+        identity: WindowLayoutIdentity(pid: 1, axWindowID: "focused"),
+        frame: CGRect(x: 0, y: 0, width: 100, height: 100),
+        screen: makeScreen(
+            id: "screen",
+            index: 1,
+            name: "Screen",
+            frame: CGRect(x: 0, y: 0, width: 1000, height: 800)
+        )
+    )
+
+    func focusedWindow() throws -> WindowMutationTarget {
+        if let error {
+            throw error
+        }
+        return focusedTarget
+    }
+
+    func moveFocusedWindow(in direction: DisplayDirection) throws {
+        if let error {
+            throw error
+        }
+        operations.append(.move(direction))
+    }
+
+    func maximizeFocusedWindow() throws {
+        if let error {
+            throw error
+        }
+        operations.append(.maximize)
+    }
+
+    func restoreFocusedWindow() throws {
+        if let error {
+            throw error
+        }
+        operations.append(.restore)
+    }
+
+    func toggleMaximizeFocusedWindow() throws {
+        if let error {
+            throw error
+        }
+        operations.append(.toggleMaximize)
     }
 }
 

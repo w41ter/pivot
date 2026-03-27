@@ -49,6 +49,7 @@ let package = Package(
                 "WindowSwitcher/Platform/Hotkey/HotkeyRegistry.swift",
                 "WindowSwitcher/Platform/Logging/AppLogger.swift",
                 "WindowSwitcher/Platform/Persistence/SettingsStore.swift",
+                "WindowSwitcher/Platform/Runtime/JavaScriptRuntimeHost.swift",
                 "WindowSwitcher/Platform/Screens/DisplayGraphResolver.swift",
                 "WindowSwitcher/Platform/Screens/ScreenService.swift",
                 "WindowSwitcher/Domain/Search/QueryParser.swift",

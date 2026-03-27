@@ -37,9 +37,14 @@ final class AppSessionCoordinator: ObservableObject {
         self.launchConfiguration = launchConfiguration
         self.statusCoordinator = statusCoordinator
         self.settingsCoordinator = SettingsCoordinator(settingsStore: settingsStore)
+        let runtimeHost = JavaScriptRuntimeHost(
+            hotkeyRegistry: hotkeyRegistry,
+            windowMutationService: AXWindowMutationService()
+        )
         self.runtimeCoordinator = RuntimeCoordinator(
             settings: self.settingsCoordinator.settings.runtime,
-            hotkeyRegistry: hotkeyRegistry
+            hotkeyRegistry: hotkeyRegistry,
+            runtimeHost: runtimeHost
         )
 
         hotkeyService.updateHotkey(settingsCoordinator.settings.hotkey)
