@@ -103,6 +103,9 @@ final class LauncherViewModel: LauncherViewModeling {
     }
 
     func present(windows: [WindowRecord], inputText: String = "", permissionState: AccessibilityStatus) {
+        AppLogger.ui.info(
+            "Launcher view model presenting overlay with \(windows.count, privacy: .public) windows and permission status \(permissionState.displayName, privacy: .public)"
+        )
         self.windows = windows
         rebuildState(
             inputText: inputText,
@@ -113,6 +116,11 @@ final class LauncherViewModel: LauncherViewModeling {
     }
 
     func onInputChanged(_ text: String) {
+        guard state.isVisible else {
+            AppLogger.ui.debug("Ignoring input change while launcher is hidden")
+            return
+        }
+
         rebuildState(
             inputText: text,
             permissionState: permissionStatusProvider(),
@@ -174,17 +182,6 @@ final class LauncherViewModel: LauncherViewModeling {
         case let .command(command):
             apply(command: command)
         case let .window(result):
-            state = LauncherState(
-                isVisible: state.isVisible,
-                inputText: state.inputText,
-                mode: state.mode,
-                items: state.items,
-                selectedIndex: selectedIndex,
-                appStatus: state.appStatus,
-                message: nil,
-                isLoading: true
-            )
-
             do {
                 try windowActivator(result.window)
                 activationRecorder(
@@ -208,6 +205,7 @@ final class LauncherViewModel: LauncherViewModeling {
     }
 
     func dismiss() {
+        AppLogger.ui.info("Launcher view model dismissing overlay")
         onDismissRequested()
         state = .hidden
     }
@@ -282,8 +280,14 @@ final class LauncherViewModel: LauncherViewModeling {
         inputText: String,
         permissionState: AccessibilityStatus,
         messageOverride: LauncherMessage?,
-        isLoading: Bool
+        isLoading: Bool,
+        source: String = #function,
+        fileID: StaticString = #fileID,
+        line: UInt = #line
     ) {
+        AppLogger.ui.debug(
+            "Launcher state rebuild requested by \(Self.formatSource(source: source, fileID: fileID, line: line), privacy: .public)"
+        )
         state = Self.makeState(
             inputText: inputText,
             windows: windows,
@@ -296,6 +300,12 @@ final class LauncherViewModel: LauncherViewModeling {
             isLoading: isLoading,
             commandSuggestionsProvider: commandSuggestionsProvider
         )
+    }
+
+    private static func formatSource(source: String, fileID: StaticString, line: UInt) -> String {
+        let filePath = String(describing: fileID)
+        let fileName = filePath.split(separator: "/").last.map(String.init) ?? filePath
+        return "\(fileName):\(line) \(source)"
     }
 
     private static func makeState(

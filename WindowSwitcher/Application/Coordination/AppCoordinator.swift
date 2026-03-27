@@ -73,7 +73,7 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
                 historyStore.recordActivation(windowID: windowID, queryFingerprint: queryFingerprint, at: date)
             },
             onDismissRequested: {
-                overlayPresenter.hide()
+                // overlayPresenter.hide()
             }
         )
 
