@@ -61,7 +61,7 @@ struct CompactLauncherView: View {
             Image(systemName: viewModel.state.mode == .commandSuggestions ? "terminal" : "magnifyingglass")
                 .foregroundStyle(.secondary)
 
-            TextField("Search windows or type / for commands", text: Binding(
+            TextField("Type / for commands or /win to search windows", text: Binding(
                 get: { viewModel.state.inputText },
                 set: { viewModel.onInputChanged($0) }
             ))

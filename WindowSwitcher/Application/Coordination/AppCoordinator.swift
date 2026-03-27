@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import Dispatch
 import Foundation
 
 @MainActor
@@ -36,6 +37,7 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
 
     private var cancellables: Set<AnyCancellable> = []
     private var hasStarted = false
+    private var isRefreshingLauncherWindows = false
 
     init(
         overlayPresenter: OverlayPresenting,
@@ -62,6 +64,8 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
 
         let historyStore = InMemoryUsageHistoryStore()
         self.historyStore = historyStore
+        var requestWindowsRefresh: (() -> Void)?
+
         self.launcherViewModel = LauncherViewModel(
             initialPermissionState: permissionService.accessibilityStatus(),
             initialSharedAppStatus: sharedAppStatus,
@@ -75,8 +79,15 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
             },
             onDismissRequested: {
                 // overlayPresenter.hide()
+            },
+            requestWindowsRefresh: {
+                requestWindowsRefresh?()
             }
         )
+
+        requestWindowsRefresh = { [weak self] in
+            self?.refreshLauncherWindowsIfNeeded()
+        }
 
         launcherViewModel.$state
             .sink { [weak self] state in
@@ -152,10 +163,14 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
         guard isLauncherVisible else { return }
 
         if accessibilityStatus == .authorized {
-            refreshDiscoveredWindows()
+            launcherViewModel.present(
+                windows: nil,
+                inputText: launcherState.inputText,
+                permissionState: accessibilityStatus
+            )
         } else {
             launcherViewModel.present(
-                windows: [],
+                windows: nil,
                 inputText: launcherState.inputText,
                 permissionState: accessibilityStatus
             )
@@ -186,7 +201,7 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
             )
         } else {
             launcherViewModel.present(
-                windows: [],
+                windows: nil,
                 inputText: isLauncherVisible ? launcherState.inputText : "",
                 permissionState: accessibilityStatus
             )
@@ -210,8 +225,7 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
     private func showOverlay() {
         refreshAccessibilityStatus()
 
-        let windows = accessibilityStatus == .authorized ? discoveredWindowRecords() : []
-        launcherViewModel.present(windows: windows, inputText: "", permissionState: accessibilityStatus)
+        launcherViewModel.present(windows: nil, inputText: "", permissionState: accessibilityStatus)
 
         if isLauncherVisible {
             NSApp.activate(ignoringOtherApps: true)
@@ -241,11 +255,58 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
             )
 
             launcherViewModel.present(
-                windows: [],
+                windows: nil,
                 inputText: isLauncherVisible ? launcherState.inputText : "",
                 permissionState: .authorized
             )
             return []
+        }
+    }
+
+    private func refreshLauncherWindowsIfNeeded() {
+        guard isRefreshingLauncherWindows == false else { return }
+        refreshAccessibilityStatus()
+        guard accessibilityStatus == .authorized else {
+            launcherViewModel.updateWindows(nil)
+            return
+        }
+
+        isRefreshingLauncherWindows = true
+
+        let windowDiscoveryService = self.windowDiscoveryService
+        let metadataResolver = self.metadataResolver
+        let activeScreenName = screenService.currentActiveScreen()?.name ?? "unknown"
+
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let result: Result<[WindowRecord], Error>
+
+            do {
+                let windows = try windowDiscoveryService.snapshotWindows()
+                result = .success(metadataResolver.resolve(windows))
+            } catch {
+                result = .failure(error)
+            }
+
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+
+                self.isRefreshingLauncherWindows = false
+
+                guard self.isLauncherVisible else { return }
+
+                switch result {
+                case let .success(records):
+                    AppLogger.coordination.info(
+                        "Lazy window snapshot captured on screen \(activeScreenName, privacy: .public) with \(records.count, privacy: .public) candidate windows"
+                    )
+                    self.launcherViewModel.updateWindows(records)
+                case let .failure(error):
+                    AppLogger.coordination.error(
+                        "Lazy window snapshot failed on screen \(activeScreenName, privacy: .public): \(String(describing: error), privacy: .public)"
+                    )
+                    self.launcherViewModel.updateWindows(nil)
+                }
+            }
         }
     }
 }

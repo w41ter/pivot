@@ -26,7 +26,7 @@ final class LauncherViewModelTests: XCTestCase {
         )
 
         presentLauncher(viewModel, windows: [makeWindow(id: "1", appName: "Xcode", title: "Project")])
-        viewModel.onInputChanged("terminal")
+    viewModel.onInputChanged("/win terminal")
 
         XCTAssertEqual(viewModel.state.mode, .windowResults)
         XCTAssertTrue(viewModel.state.items.isEmpty)
@@ -46,7 +46,7 @@ final class LauncherViewModelTests: XCTestCase {
             permissionStatusProvider: { .authorized }
         )
 
-        presentLauncher(viewModel, windows: windows)
+        presentLauncher(viewModel, windows: windows, inputText: "/win ")
         XCTAssertEqual(viewModel.state.selectedIndex, 0)
 
         viewModel.moveSelectionUp()
@@ -219,7 +219,7 @@ final class LauncherViewModelTests: XCTestCase {
         )
 
         presentLauncher(viewModel, windows: windows)
-        viewModel.onInputChanged("terminal")
+    viewModel.onInputChanged("/win terminal")
         await viewModel.confirmSelection()
 
         XCTAssertTrue(activatedWindowIDs.isEmpty)
@@ -269,7 +269,7 @@ final class LauncherViewModelTests: XCTestCase {
             )
         )
         presentLauncher(viewModel, windows: windows)
-        viewModel.onInputChanged("terminal")
+        viewModel.onInputChanged("/win terminal")
 
         XCTAssertEqual(
             viewModel.state.appStatus,
@@ -305,16 +305,80 @@ final class LauncherViewModelTests: XCTestCase {
         presentLauncher(viewModel, windows: [makeWindow(id: "1", appName: "Xcode", title: "Project")])
         XCTAssertTrue(viewModel.isVisible)
 
-        viewModel.onInputChanged("proj")
+        viewModel.onInputChanged("/win proj")
 
         XCTAssertTrue(viewModel.isVisible)
-        XCTAssertEqual(viewModel.state.inputText, "proj")
+        XCTAssertEqual(viewModel.state.inputText, "/win proj")
+    }
+
+    @MainActor
+    func testPlainTextInputRequiresExplicitWinCommand() {
+        let viewModel = LauncherViewModel(
+            windows: [makeWindow(id: "1", appName: "Xcode", title: "Project")],
+            initialPermissionState: .authorized,
+            permissionStatusProvider: { .authorized }
+        )
+
+        presentLauncher(viewModel, windows: [makeWindow(id: "1", appName: "Xcode", title: "Project")])
+        viewModel.onInputChanged("xcode")
+
+        XCTAssertEqual(viewModel.state.mode, .windowResults)
+        XCTAssertTrue(viewModel.state.items.isEmpty)
+        XCTAssertEqual(viewModel.state.message?.kind, .info)
+        XCTAssertEqual(viewModel.state.message?.text, "Type /win to search windows.")
+    }
+
+    @MainActor
+    func testPresentWithoutWindowsDoesNotRequestLoadingUntilExplicitWinInput() {
+        var refreshRequestCount = 0
+        let viewModel = LauncherViewModel(
+            initialPermissionState: .authorized,
+            permissionStatusProvider: { .authorized },
+            requestWindowsRefresh: { refreshRequestCount += 1 }
+        )
+
+        presentLauncher(viewModel, windows: nil)
+
+        XCTAssertEqual(refreshRequestCount, 0)
+        XCTAssertFalse(viewModel.state.isLoading)
+
+        viewModel.onInputChanged("/")
+        XCTAssertEqual(refreshRequestCount, 0)
+        XCTAssertFalse(viewModel.state.isLoading)
+
+        viewModel.onInputChanged("/win ")
+        XCTAssertEqual(refreshRequestCount, 1)
+        XCTAssertTrue(viewModel.state.isLoading)
+        XCTAssertEqual(viewModel.state.message?.text, "Loading windows...")
+    }
+
+    @MainActor
+    func testExplicitWinInputOnlyRequestsWindowsOncePerSession() {
+        var refreshRequestCount = 0
+        let viewModel = LauncherViewModel(
+            initialPermissionState: .authorized,
+            permissionStatusProvider: { .authorized },
+            requestWindowsRefresh: { refreshRequestCount += 1 }
+        )
+
+        presentLauncher(viewModel, windows: nil)
+        viewModel.onInputChanged("/win ")
+        viewModel.onInputChanged("/win finder")
+
+        XCTAssertEqual(refreshRequestCount, 1)
+
+        viewModel.updateWindows([])
+        viewModel.onInputChanged("/win terminal")
+
+        XCTAssertEqual(refreshRequestCount, 1)
+        XCTAssertFalse(viewModel.state.isLoading)
+        XCTAssertEqual(viewModel.state.message?.text, "No switchable windows are available in the current snapshot.")
     }
 
     @MainActor
     private func presentLauncher(
         _ viewModel: LauncherViewModel,
-        windows: [WindowRecord] = [],
+        windows: [WindowRecord]? = nil,
         inputText: String = ""
     ) {
         viewModel.present(windows: windows, inputText: inputText, permissionState: .authorized)
