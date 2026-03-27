@@ -34,15 +34,12 @@ struct CompactLauncherView: View {
         .shadow(color: .black.opacity(0.16), radius: 30, y: 18)
         .background(
             LauncherKeyboardMonitor(
-                isEnabled: isInputFocused && viewModel.state.isVisible,
+                isEnabled: isInputFocused && viewModel.isVisible,
                 onTab: { viewModel.handleTab() }
             )
         )
         .onAppear {
             viewModel.onAppear()
-        }
-        .onChange(of: viewModel.state.isVisible) { _, isVisible in
-            guard isVisible else { return }
         }
         .onMoveCommand { direction in
             switch direction {

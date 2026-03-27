@@ -25,7 +25,7 @@ struct RootView: View {
             GroupBox("Current State") {
                 VStack(alignment: .leading, spacing: 10) {
                     LabeledContent("Overlay") {
-                        Text(appCoordinator.launcherState.isVisible ? "Visible" : "Hidden")
+                        Text(appCoordinator.isLauncherVisible ? "Visible" : "Hidden")
                     }
 
                     LabeledContent("Accessibility") {
@@ -47,7 +47,7 @@ struct RootView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            if appCoordinator.launcherState.isVisible {
+            if appCoordinator.isLauncherVisible {
                 HStack {
                     Spacer()
                     CompactLauncherView(viewModel: launcherViewModel)

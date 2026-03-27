@@ -6,12 +6,12 @@ protocol OverlayPresenting: AnyObject {
     func bind(viewModel: LauncherViewModel)
     func show()
     func hide()
-    func update(state: LauncherState)
+    func render(state: LauncherState)
 }
 
 @MainActor
 final class OverlayWindowController: OverlayPresenting {
-    private(set) var state: LauncherState = .hidden
+    private(set) var state: LauncherState = .initial()
     private weak var panel: OverlayPanel?
     private var hostingController: NSHostingController<CompactLauncherView>?
     private weak var boundViewModel: LauncherViewModel?
@@ -37,23 +37,21 @@ final class OverlayWindowController: OverlayPresenting {
     }
 
     func hide() {
-        update(state: .hidden)
+        panel?.orderOut(nil)
         AppLogger.ui.info("Overlay presenter hide requested")
     }
 
-    func update(state: LauncherState) {
+    func render(state: LauncherState) {
         self.state = state
         guard let panel else { return }
 
-        if state.isVisible {
-            show()
-        } else {
-            panel.orderOut(nil)
+        if panel.isVisible {
+            position(panel)
         }
 
         AppLogger.ui.debug(
             """
-            Overlay state updated: visible=\(state.isVisible, privacy: .public), \
+            Overlay state rendered: \
             mode=\(String(describing: state.mode), privacy: .public), \
             appStatus=\(state.appStatus.displayName, privacy: .public), \
             status=\(state.message?.text ?? "none", privacy: .public)

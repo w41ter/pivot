@@ -16,7 +16,8 @@ protocol AppCoordinating: AnyObject {
 
 @MainActor
 final class AppCoordinator: ObservableObject, AppCoordinating {
-    @Published private(set) var launcherState: LauncherState = .hidden
+    @Published private(set) var launcherState: LauncherState = .initial()
+    @Published private(set) var isLauncherVisible = false
     @Published private(set) var accessibilityStatus: AccessibilityStatus = .notDetermined
 
     var hotkeyDisplayName: String { hotkeyService.hotkey.displayName }
@@ -81,12 +82,26 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
             .sink { [weak self] state in
                 guard let self else { return }
                 self.launcherState = state
-                self.overlayPresenter.update(state: state)
+                self.overlayPresenter.render(state: state)
+            }
+            .store(in: &cancellables)
+
+        launcherViewModel.$isVisible
+            .sink { [weak self] isVisible in
+                guard let self else { return }
+                self.isLauncherVisible = isVisible
+
+                if isVisible {
+                    self.overlayPresenter.show()
+                } else {
+                    self.overlayPresenter.hide()
+                }
             }
             .store(in: &cancellables)
 
         self.accessibilityStatus = permissionService.accessibilityStatus()
         self.launcherState = launcherViewModel.state
+        self.isLauncherVisible = launcherViewModel.isVisible
     }
 
     func updateSharedAppStatus(_ sharedAppStatus: SharedAppStatus) {
@@ -103,8 +118,9 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
         }
         hotkeyService.start()
         refreshAccessibilityStatus()
-        overlayPresenter.update(state: .hidden)
-        launcherState = .hidden
+        overlayPresenter.render(state: launcherState)
+        overlayPresenter.hide()
+        isLauncherVisible = false
 
         AppLogger.coordination.notice(
             """
@@ -116,7 +132,7 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
     }
 
     func toggleOverlay() {
-        if launcherState.isVisible {
+        if isLauncherVisible {
             launcherViewModel.dismiss()
             AppLogger.coordination.info("Overlay hidden from coordinator")
             return
@@ -133,7 +149,7 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
         permissionService.requestAccessibilityPermission()
         refreshAccessibilityStatus()
 
-        guard launcherState.isVisible else { return }
+        guard isLauncherVisible else { return }
 
         if accessibilityStatus == .authorized {
             refreshDiscoveredWindows()
@@ -165,13 +181,13 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
         if accessibilityStatus == .authorized {
             launcherViewModel.present(
                 windows: discoveredWindowRecords(),
-                inputText: launcherState.isVisible ? launcherState.inputText : "",
+                inputText: isLauncherVisible ? launcherState.inputText : "",
                 permissionState: accessibilityStatus
             )
         } else {
             launcherViewModel.present(
                 windows: [],
-                inputText: launcherState.isVisible ? launcherState.inputText : "",
+                inputText: isLauncherVisible ? launcherState.inputText : "",
                 permissionState: accessibilityStatus
             )
         }
@@ -197,7 +213,7 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
         let windows = accessibilityStatus == .authorized ? discoveredWindowRecords() : []
         launcherViewModel.present(windows: windows, inputText: "", permissionState: accessibilityStatus)
 
-        if launcherState.isVisible {
+        if isLauncherVisible {
             NSApp.activate(ignoringOtherApps: true)
         }
 
@@ -226,7 +242,7 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
 
             launcherViewModel.present(
                 windows: [],
-                inputText: launcherState.isVisible ? launcherState.inputText : "",
+                inputText: isLauncherVisible ? launcherState.inputText : "",
                 permissionState: .authorized
             )
             return []

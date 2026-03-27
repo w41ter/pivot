@@ -25,6 +25,7 @@ final class LauncherViewModelTests: XCTestCase {
             permissionStatusProvider: { .authorized }
         )
 
+        presentLauncher(viewModel, windows: [makeWindow(id: "1", appName: "Xcode", title: "Project")])
         viewModel.onInputChanged("terminal")
 
         XCTAssertEqual(viewModel.state.mode, .windowResults)
@@ -35,15 +36,17 @@ final class LauncherViewModelTests: XCTestCase {
 
     @MainActor
     func testMoveSelectionWrapsAcrossWindowResults() {
+        let windows = [
+            makeWindow(id: "1", appName: "Xcode", title: "Project Alpha"),
+            makeWindow(id: "2", appName: "Terminal", title: "Project Beta")
+        ]
         let viewModel = LauncherViewModel(
-            windows: [
-                makeWindow(id: "1", appName: "Xcode", title: "Project Alpha"),
-                makeWindow(id: "2", appName: "Terminal", title: "Project Beta")
-            ],
+            windows: windows,
             initialPermissionState: .authorized,
             permissionStatusProvider: { .authorized }
         )
 
+        presentLauncher(viewModel, windows: windows)
         XCTAssertEqual(viewModel.state.selectedIndex, 0)
 
         viewModel.moveSelectionUp()
@@ -60,6 +63,7 @@ final class LauncherViewModelTests: XCTestCase {
             permissionStatusProvider: { .authorized }
         )
 
+        presentLauncher(viewModel)
         viewModel.onInputChanged("/")
 
         XCTAssertEqual(viewModel.state.mode, .commandSuggestions)
@@ -81,6 +85,7 @@ final class LauncherViewModelTests: XCTestCase {
             permissionStatusProvider: { .authorized }
         )
 
+        presentLauncher(viewModel)
         viewModel.onInputChanged("/w")
 
         XCTAssertEqual(viewModel.state.mode, .commandSuggestions)
@@ -100,6 +105,7 @@ final class LauncherViewModelTests: XCTestCase {
             permissionStatusProvider: { .authorized }
         )
 
+        presentLauncher(viewModel)
         viewModel.onInputChanged("/w")
         viewModel.handleTab()
 
@@ -116,6 +122,7 @@ final class LauncherViewModelTests: XCTestCase {
             settingsOpener: { openSettingsCount += 1 }
         )
 
+        presentLauncher(viewModel)
         viewModel.onInputChanged("/s")
         viewModel.handleTab()
 
@@ -127,15 +134,17 @@ final class LauncherViewModelTests: XCTestCase {
 
     @MainActor
     func testTabReturnsToResultNavigationAfterCommandCompletion() {
+        let windows = [
+            makeWindow(id: "1", appName: "Feishu", title: "Chat"),
+            makeWindow(id: "2", appName: "Finder", title: "Documents")
+        ]
         let viewModel = LauncherViewModel(
-            windows: [
-                makeWindow(id: "1", appName: "Feishu", title: "Chat"),
-                makeWindow(id: "2", appName: "Finder", title: "Documents")
-            ],
+            windows: windows,
             initialPermissionState: .authorized,
             permissionStatusProvider: { .authorized }
         )
 
+        presentLauncher(viewModel, windows: windows)
         viewModel.onInputChanged("/win f")
         XCTAssertEqual(viewModel.state.mode, .windowResults)
         XCTAssertEqual(viewModel.state.selectedIndex, 0)
@@ -154,6 +163,7 @@ final class LauncherViewModelTests: XCTestCase {
             settingsOpener: { openSettingsCount += 1 }
         )
 
+        presentLauncher(viewModel)
         viewModel.onInputChanged("/")
         viewModel.moveSelectionDown()
 
@@ -166,14 +176,16 @@ final class LauncherViewModelTests: XCTestCase {
         await viewModel.confirmSelection()
 
         XCTAssertEqual(openSettingsCount, 1)
-        XCTAssertEqual(viewModel.state, .hidden)
+        XCTAssertFalse(viewModel.isVisible)
+        XCTAssertEqual(viewModel.state.inputText, "")
     }
 
     @MainActor
     func testUnknownCommandDoesNotFallBackToWindowSearch() async {
+        let windows = [makeWindow(id: "1", appName: "Xcode", title: "Workspace")]
         var activatedWindowIDs: [String] = []
         let viewModel = LauncherViewModel(
-            windows: [makeWindow(id: "1", appName: "Xcode", title: "Workspace")],
+            windows: windows,
             initialPermissionState: .authorized,
             permissionStatusProvider: { .authorized },
             windowActivator: { window in
@@ -181,6 +193,7 @@ final class LauncherViewModelTests: XCTestCase {
             }
         )
 
+        presentLauncher(viewModel, windows: windows)
         viewModel.onInputChanged("/xxx")
 
         XCTAssertEqual(viewModel.state.mode, .commandSuggestions)
@@ -194,9 +207,10 @@ final class LauncherViewModelTests: XCTestCase {
 
     @MainActor
     func testEnterWithNoSelectionDoesNothingForEmptyResults() async {
+        let windows = [makeWindow(id: "1", appName: "Xcode", title: "Workspace")]
         var activatedWindowIDs: [String] = []
         let viewModel = LauncherViewModel(
-            windows: [makeWindow(id: "1", appName: "Xcode", title: "Workspace")],
+            windows: windows,
             initialPermissionState: .authorized,
             permissionStatusProvider: { .authorized },
             windowActivator: { window in
@@ -204,6 +218,7 @@ final class LauncherViewModelTests: XCTestCase {
             }
         )
 
+        presentLauncher(viewModel, windows: windows)
         viewModel.onInputChanged("terminal")
         await viewModel.confirmSelection()
 
@@ -237,8 +252,9 @@ final class LauncherViewModelTests: XCTestCase {
 
     @MainActor
     func testHotkeyUnavailableStateDoesNotReplaceNoResultsMessage() {
+        let windows = [makeWindow(id: "1", appName: "Xcode", title: "Workspace")]
         let viewModel = LauncherViewModel(
-            windows: [makeWindow(id: "1", appName: "Xcode", title: "Workspace")],
+            windows: windows,
             initialPermissionState: .authorized,
             permissionStatusProvider: { .authorized }
         )
@@ -252,6 +268,7 @@ final class LauncherViewModelTests: XCTestCase {
                 )
             )
         )
+        presentLauncher(viewModel, windows: windows)
         viewModel.onInputChanged("terminal")
 
         XCTAssertEqual(
@@ -269,8 +286,37 @@ final class LauncherViewModelTests: XCTestCase {
             permissionStatusProvider: { .authorized }
         )
 
+        viewModel.present(windows: [makeWindow(id: "1", appName: "Xcode", title: "Project")], inputText: "x", permissionState: .authorized)
         viewModel.dismiss()
 
-        XCTAssertEqual(viewModel.state, .hidden)
+        XCTAssertFalse(viewModel.isVisible)
+        XCTAssertEqual(viewModel.state.inputText, "")
+        XCTAssertEqual(viewModel.state.mode, .windowResults)
+    }
+
+    @MainActor
+    func testInputChangesDoNotToggleVisibility() {
+        let viewModel = LauncherViewModel(
+            windows: [makeWindow(id: "1", appName: "Xcode", title: "Project")],
+            initialPermissionState: .authorized,
+            permissionStatusProvider: { .authorized }
+        )
+
+        presentLauncher(viewModel, windows: [makeWindow(id: "1", appName: "Xcode", title: "Project")])
+        XCTAssertTrue(viewModel.isVisible)
+
+        viewModel.onInputChanged("proj")
+
+        XCTAssertTrue(viewModel.isVisible)
+        XCTAssertEqual(viewModel.state.inputText, "proj")
+    }
+
+    @MainActor
+    private func presentLauncher(
+        _ viewModel: LauncherViewModel,
+        windows: [WindowRecord] = [],
+        inputText: String = ""
+    ) {
+        viewModel.present(windows: windows, inputText: inputText, permissionState: .authorized)
     }
 }

@@ -33,6 +33,7 @@ let package = Package(
                 "WindowSwitcher/Domain/Models/WindowRecord.swift",
                 "WindowSwitcher/Domain/Models/WindowSearchResult.swift",
                 "WindowSwitcher/Platform/Accessibility/AccessibilityStatus.swift",
+                "WindowSwitcher/Platform/Logging/AppLogger.swift",
                 "WindowSwitcher/Platform/Persistence/SettingsStore.swift",
                 "WindowSwitcher/Domain/Search/QueryParser.swift",
                 "WindowSwitcher/Domain/Search/SearchEngine.swift",

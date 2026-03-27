@@ -1,7 +1,6 @@
 import Foundation
 
 struct LauncherState: Equatable {
-    let isVisible: Bool
     let inputText: String
     let mode: LauncherMode
     let items: [LauncherListItem]
@@ -28,26 +27,25 @@ struct LauncherState: Equatable {
     }
 
     var inlineStatusMessage: LauncherMessage? {
-        guard mode != .hidden else { return nil }
         guard mode != .unavailable else { return nil }
         guard items.isEmpty else { return nil }
         return message
     }
 
-    static let hidden = LauncherState(
-        isVisible: false,
-        inputText: "",
-        mode: .hidden,
-        items: [],
-        selectedIndex: nil,
-        appStatus: .accessibilityPermissionMissing,
-        message: nil,
-        isLoading: false
-    )
+    static func initial(appStatus: AppStatus = .accessibilityPermissionMissing) -> LauncherState {
+        LauncherState(
+            inputText: "",
+            mode: .windowResults,
+            items: [],
+            selectedIndex: nil,
+            appStatus: appStatus,
+            message: nil,
+            isLoading: false
+        )
+    }
 }
 
 enum LauncherMode: Equatable {
-    case hidden
     case unavailable
     case commandSuggestions
     case windowResults
