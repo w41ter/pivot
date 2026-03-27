@@ -28,6 +28,12 @@ struct QueryParser: QueryParsing {
                 raw: raw,
                 isValid: trimmed == commandToken
             )
+        case QueryCommand.runtime.rawValue:
+            return Self.makeQuery(
+                command: .runtime,
+                raw: raw,
+                isValid: trimmed == commandToken
+            )
         case QueryCommand.win.rawValue:
             let commandInput = String(trimmed.dropFirst(commandToken.count))
             return Self.parseWinQuery(commandInput: commandInput, raw: raw)

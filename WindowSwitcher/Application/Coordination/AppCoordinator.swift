@@ -8,6 +8,7 @@ protocol AppCoordinating: AnyObject {
     func start()
     func toggleOverlay()
     func openSettingsWindow()
+    func openRuntimeWindow()
     func requestAccessibilityPermission()
     func refreshAccessibilityStatus()
     func refreshDiscoveredWindows()
@@ -33,6 +34,7 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
     private let metadataResolver: WindowMetadataResolving
     private let windowActivationService: WindowActivating
     private let settingsOpener: @MainActor () -> Void
+    private let runtimeOpener: @MainActor () -> Void
     private let historyStore: InMemoryUsageHistoryStore
 
     private var cancellables: Set<AnyCancellable> = []
@@ -47,7 +49,8 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
         windowDiscoveryService: WindowDiscovering,
         metadataResolver: WindowMetadataResolving,
         windowActivationService: WindowActivating,
-        settingsOpener: @escaping @MainActor () -> Void
+        settingsOpener: @escaping @MainActor () -> Void,
+        runtimeOpener: @escaping @MainActor () -> Void
     ) {
         self.overlayPresenter = overlayPresenter
         self.permissionService = permissionService
@@ -57,6 +60,7 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
         self.metadataResolver = metadataResolver
         self.windowActivationService = windowActivationService
         self.settingsOpener = settingsOpener
+        self.runtimeOpener = runtimeOpener
         self.sharedAppStatus = SharedAppStatus(
             accessibilityStatus: permissionService.accessibilityStatus(),
             hotkeyRegistrationStatus: hotkeyService.registrationStatus
@@ -73,6 +77,7 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
             permissionStatusProvider: { permissionService.accessibilityStatus() },
             permissionRequester: { permissionService.requestAccessibilityPermission() },
             settingsOpener: { settingsOpener() },
+            runtimeOpener: { runtimeOpener() },
             windowActivator: { try windowActivationService.activate(window: $0) },
             activationRecorder: { windowID, queryFingerprint, date in
                 historyStore.recordActivation(windowID: windowID, queryFingerprint: queryFingerprint, at: date)
@@ -154,6 +159,10 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
 
     func openSettingsWindow() {
         settingsOpener()
+    }
+
+    func openRuntimeWindow() {
+        runtimeOpener()
     }
 
     func requestAccessibilityPermission() {

@@ -1,4 +1,6 @@
+import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @ObservedObject var appSessionCoordinator: AppSessionCoordinator
@@ -90,6 +92,29 @@ struct SettingsView: View {
                     Button("Request Permission") {
                         appSessionCoordinator.requestAccessibilityPermission()
                     }
+                }
+            }
+
+            Section("Runtime") {
+                LabeledContent("Status") {
+                    statusBadge(
+                        title: appSessionCoordinator.runtimeCoordinator.status.displayName,
+                        tint: runtimeStatusTint(appSessionCoordinator.runtimeCoordinator.status)
+                    )
+                }
+
+                LabeledContent("Script") {
+                    Text(appSessionCoordinator.runtimeCoordinator.settings.normalizedScriptFilePath ?? "Not configured")
+                        .foregroundStyle(
+                            appSessionCoordinator.runtimeCoordinator.settings.normalizedScriptFilePath == nil ? .secondary : .primary
+                        )
+                }
+
+                Text(runtimeSummary)
+                    .foregroundStyle(.secondary)
+
+                Button("Open Runtime") {
+                    appSessionCoordinator.openRuntimeWindow(source: .settings)
                 }
             }
 
@@ -196,6 +221,257 @@ struct SettingsView: View {
         case .notDetermined:
             .orange
         case .denied:
+            .red
+        }
+    }
+
+    private func runtimeStatusTint(_ status: RuntimeStatus) -> Color {
+        switch status {
+        case .disabled, .stopped:
+            .secondary
+        case .loading:
+            .orange
+        case .running:
+            .green
+        case .failed:
+            .red
+        }
+    }
+
+    private var runtimeSummary: String {
+        let status = appSessionCoordinator.runtimeCoordinator.status
+        switch status {
+        case .disabled:
+            return "Runtime is disabled. Open the runtime window to enable a script, inspect hotkeys, or reload the current file."
+        case .stopped(let scriptFilePath):
+            return "Runtime is enabled but not running\(scriptFilePath.map { " for \($0)." } ?? ".")"
+        case .loading(let scriptFilePath):
+            return "Runtime is loading \(scriptFilePath)."
+        case .running(let scriptFilePath):
+            return "Runtime is running \(scriptFilePath)."
+        case .failed(_, let error):
+            return error.message
+        }
+    }
+}
+
+struct RuntimeView: View {
+    @ObservedObject var appSessionCoordinator: AppSessionCoordinator
+    @ObservedObject private var runtimeCoordinator: RuntimeCoordinator
+
+    init(appSessionCoordinator: AppSessionCoordinator) {
+        self.appSessionCoordinator = appSessionCoordinator
+        self.runtimeCoordinator = appSessionCoordinator.runtimeCoordinator
+    }
+
+    var body: some View {
+        Form {
+            Section("Runtime Status") {
+                LabeledContent("Current State") {
+                    statusBadge(
+                        title: runtimeCoordinator.status.displayName,
+                        tint: statusTint(runtimeCoordinator.status)
+                    )
+                }
+
+                Text(statusDescription)
+                    .foregroundStyle(.secondary)
+
+                if case let .failed(_, error) = runtimeCoordinator.status {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(error.displayName)
+                            .font(.headline)
+                        Text(error.message)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+
+            Section("Configuration") {
+                Toggle(
+                    "Enable Runtime",
+                    isOn: Binding(
+                        get: { runtimeCoordinator.settings.isEnabled },
+                        set: { isEnabled in
+                            updateSettings { settings in
+                                settings.isEnabled = isEnabled
+                            }
+                        }
+                    )
+                )
+
+                LabeledContent("Script File") {
+                    Text(runtimeCoordinator.settings.normalizedScriptFilePath ?? "Not configured")
+                        .foregroundStyle(
+                            runtimeCoordinator.settings.normalizedScriptFilePath == nil ? .secondary : .primary
+                        )
+                        .multilineTextAlignment(.trailing)
+                }
+
+                TextField(
+                    "/Users/name/.switch/runtime.js",
+                    text: Binding(
+                        get: { runtimeCoordinator.settings.scriptFilePath ?? "" },
+                        set: { scriptFilePath in
+                            updateSettings { settings in
+                                settings.scriptFilePath = scriptFilePath
+                            }
+                        }
+                    )
+                )
+                .textFieldStyle(.roundedBorder)
+
+                Button("Choose Script…") {
+                    chooseScriptFile()
+                }
+
+                Toggle(
+                    "Auto Reload",
+                    isOn: Binding(
+                        get: { runtimeCoordinator.settings.autoReload },
+                        set: { autoReload in
+                            updateSettings { settings in
+                                settings.autoReload = autoReload
+                            }
+                        }
+                    )
+                )
+
+                Toggle(
+                    "Forward Console Logs",
+                    isOn: Binding(
+                        get: { runtimeCoordinator.settings.showConsoleLogs },
+                        set: { showConsoleLogs in
+                            updateSettings { settings in
+                                settings.showConsoleLogs = showConsoleLogs
+                            }
+                        }
+                    )
+                )
+            }
+
+            Section("Actions") {
+                HStack(spacing: 12) {
+                    Button("Reload") {
+                        appSessionCoordinator.reloadRuntime()
+                    }
+                    .disabled(reloadDisabled)
+
+                    Button("Stop") {
+                        appSessionCoordinator.stopRuntime()
+                    }
+                    .disabled(stopDisabled)
+                }
+            }
+
+            Section("Registered Hotkeys") {
+                if runtimeCoordinator.scriptHotkeys.isEmpty {
+                    Text("No runtime hotkeys are currently registered.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(runtimeCoordinator.scriptHotkeys) { registration in
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text(registration.hotkey.displayName)
+                                    .font(.headline)
+                                Spacer()
+                                statusBadge(
+                                    title: registration.registrationStatus.displayName,
+                                    tint: registration.failureReason == nil ? .green : .red
+                                )
+                            }
+
+                            if let failureReason = registration.failureReason {
+                                Text(failureReason)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+            }
+        }
+        .padding(24)
+        .frame(width: 600)
+    }
+
+    private var statusDescription: String {
+        switch runtimeCoordinator.status {
+        case .disabled:
+            return "Runtime is disabled. Enable it after choosing a script file."
+        case .stopped(let scriptFilePath):
+            return "Runtime is enabled but currently stopped\(scriptFilePath.map { " for \($0)" } ?? "")."
+        case .loading(let scriptFilePath):
+            return "Runtime is loading \(scriptFilePath)."
+        case .running(let scriptFilePath):
+            return "Runtime is running \(scriptFilePath)."
+        case .failed(let scriptFilePath, let error):
+            if let scriptFilePath {
+                return "Runtime failed while loading \(scriptFilePath): \(error.displayName)."
+            }
+            return "Runtime failed before a script file was loaded: \(error.displayName)."
+        }
+    }
+
+    private var reloadDisabled: Bool {
+        switch runtimeCoordinator.status {
+        case .disabled, .loading:
+            return true
+        case .stopped, .running, .failed:
+            return false
+        }
+    }
+
+    private var stopDisabled: Bool {
+        switch runtimeCoordinator.status {
+        case .disabled, .stopped:
+            return true
+        case .loading, .running, .failed:
+            return false
+        }
+    }
+
+    private func updateSettings(_ update: (inout RuntimeSettings) -> Void) {
+        var settings = runtimeCoordinator.settings
+        update(&settings)
+        appSessionCoordinator.updateRuntimeSettings(settings)
+    }
+
+    private func chooseScriptFile() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [
+            UTType(filenameExtension: "js"),
+            UTType(filenameExtension: "mjs"),
+            UTType(filenameExtension: "cjs"),
+            .json,
+            .plainText
+        ].compactMap { $0 }
+
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        updateSettings { $0.scriptFilePath = url.path }
+    }
+
+    private func statusBadge(title: String, tint: Color) -> some View {
+        Text(title)
+            .font(.caption.weight(.semibold))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(tint.opacity(0.14), in: Capsule())
+            .foregroundStyle(tint)
+    }
+
+    private func statusTint(_ status: RuntimeStatus) -> Color {
+        switch status {
+        case .disabled, .stopped:
+            .secondary
+        case .loading:
+            .orange
+        case .running:
+            .green
+        case .failed:
             .red
         }
     }

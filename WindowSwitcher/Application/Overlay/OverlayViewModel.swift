@@ -27,6 +27,7 @@ final class LauncherViewModel: LauncherViewModeling {
     private let permissionStatusProvider: () -> AccessibilityStatus
     private let permissionRequester: () -> Void
     private let settingsOpener: () -> Void
+    private let runtimeOpener: () -> Void
     private let windowActivator: (WindowRecord) throws -> Void
     private let activationRecorder: (WindowID, String, Date) -> Void
     private let currentDate: () -> Date
@@ -48,6 +49,7 @@ final class LauncherViewModel: LauncherViewModeling {
         permissionStatusProvider: @escaping () -> AccessibilityStatus = { .authorized },
         permissionRequester: @escaping () -> Void = {},
         settingsOpener: @escaping () -> Void = {},
+        runtimeOpener: @escaping () -> Void = {},
         windowActivator: @escaping (WindowRecord) throws -> Void = { _ in },
         activationRecorder: @escaping (WindowID, String, Date) -> Void = { _, _, _ in },
         currentDate: @escaping () -> Date = Date.init,
@@ -61,6 +63,7 @@ final class LauncherViewModel: LauncherViewModeling {
         self.permissionStatusProvider = permissionStatusProvider
         self.permissionRequester = permissionRequester
         self.settingsOpener = settingsOpener
+        self.runtimeOpener = runtimeOpener
         self.windowActivator = windowActivator
         self.activationRecorder = activationRecorder
         self.currentDate = currentDate
@@ -139,6 +142,12 @@ final class LauncherViewModel: LauncherViewModeling {
         if query.opensSettings {
             dismiss()
             settingsOpener()
+            return
+        }
+
+        if query.opensRuntime {
+            dismiss()
+            runtimeOpener()
             return
         }
 
@@ -231,6 +240,9 @@ final class LauncherViewModel: LauncherViewModeling {
         case .openSettings:
             dismiss()
             settingsOpener()
+        case .openRuntime:
+            dismiss()
+            runtimeOpener()
         }
     }
 
@@ -460,6 +472,13 @@ final class LauncherViewModel: LauncherViewModeling {
                 summary: "Open the settings window.",
                 completion: "/settings",
                 action: .openSettings
+            ),
+            CommandSuggestion(
+                id: "runtime",
+                command: "/runtime",
+                summary: "Open the runtime configuration window.",
+                completion: "/runtime",
+                action: .openRuntime
             )
         ]
 

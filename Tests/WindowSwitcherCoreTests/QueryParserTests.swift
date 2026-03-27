@@ -41,4 +41,19 @@ final class QueryParserTests: XCTestCase {
         XCTAssertEqual(query.command, .settings)
         XCTAssertFalse(query.isValid)
     }
+
+    func testRuntimeCommandParsesAsActionCommand() {
+        let query = QueryParser().parse("/runtime")
+
+        XCTAssertEqual(query.command, .runtime)
+        XCTAssertTrue(query.isValid)
+        XCTAssertTrue(query.opensRuntime)
+    }
+
+    func testRuntimeCommandRejectsUnexpectedArguments() {
+        let query = QueryParser().parse("/runtime extra")
+
+        XCTAssertEqual(query.command, .runtime)
+        XCTAssertFalse(query.isValid)
+    }
 }

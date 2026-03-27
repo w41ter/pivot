@@ -67,7 +67,7 @@ final class LauncherViewModelTests: XCTestCase {
         viewModel.onInputChanged("/")
 
         XCTAssertEqual(viewModel.state.mode, .commandSuggestions)
-        XCTAssertEqual(viewModel.state.items.count, 2)
+        XCTAssertEqual(viewModel.state.items.count, 3)
         XCTAssertEqual(viewModel.state.selectedIndex, 0)
 
         guard case let .command(command) = viewModel.state.items[0] else {
@@ -133,6 +133,25 @@ final class LauncherViewModelTests: XCTestCase {
     }
 
     @MainActor
+    func testTabCompletesRuntimeCommandWithoutExecutingIt() {
+        var openRuntimeCount = 0
+        let viewModel = LauncherViewModel(
+            initialPermissionState: .authorized,
+            permissionStatusProvider: { .authorized },
+            runtimeOpener: { openRuntimeCount += 1 }
+        )
+
+        presentLauncher(viewModel)
+        viewModel.onInputChanged("/r")
+        viewModel.handleTab()
+
+        XCTAssertEqual(openRuntimeCount, 0)
+        XCTAssertEqual(viewModel.state.inputText, "/runtime")
+        XCTAssertEqual(viewModel.state.mode, .commandSuggestions)
+        XCTAssertEqual(viewModel.state.selectedIndex, 0)
+    }
+
+    @MainActor
     func testTabReturnsToResultNavigationAfterCommandCompletion() {
         let windows = [
             makeWindow(id: "1", appName: "Feishu", title: "Chat"),
@@ -176,6 +195,31 @@ final class LauncherViewModelTests: XCTestCase {
         await viewModel.confirmSelection()
 
         XCTAssertEqual(openSettingsCount, 1)
+        XCTAssertFalse(viewModel.isVisible)
+        XCTAssertEqual(viewModel.state.inputText, "")
+    }
+
+    @MainActor
+    func testConfirmSelectionOpensRuntimeForHighlightedCommand() async {
+        var openRuntimeCount = 0
+        let viewModel = LauncherViewModel(
+            initialPermissionState: .authorized,
+            permissionStatusProvider: { .authorized },
+            runtimeOpener: { openRuntimeCount += 1 }
+        )
+
+        presentLauncher(viewModel)
+        viewModel.onInputChanged("/runtime")
+
+        guard case let .command(command) = viewModel.state.items[viewModel.state.selectedIndex ?? 0] else {
+            return XCTFail("Expected command suggestion item")
+        }
+
+        XCTAssertEqual(command.command, "/runtime")
+
+        await viewModel.confirmSelection()
+
+        XCTAssertEqual(openRuntimeCount, 1)
         XCTAssertFalse(viewModel.isVisible)
         XCTAssertEqual(viewModel.state.inputText, "")
     }

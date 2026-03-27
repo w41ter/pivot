@@ -88,4 +88,5 @@ struct CommandSuggestion: Equatable, Identifiable {
 enum LauncherCommandAction: Equatable {
     case completeInput(replacement: String)
     case openSettings
+    case openRuntime
 }

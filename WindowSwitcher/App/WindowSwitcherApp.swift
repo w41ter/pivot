@@ -6,6 +6,7 @@ struct WindowSwitcherApp: App {
     @NSApplicationDelegateAdaptor(WindowSwitcherAppDelegate.self) private var appDelegate
     @StateObject private var appSessionCoordinator: AppSessionCoordinator
     private let settingsWindowController: SettingsWindowController
+    private let runtimeWindowController: RuntimeWindowController
 
     init() {
         let launchConfiguration = AppLaunchConfiguration()
@@ -19,10 +20,15 @@ struct WindowSwitcherApp: App {
         let metadataResolver = WindowMetadataResolver(screenService: screenService)
         let windowActivationService = AXWindowActivationService()
         var settingsWindowController: SettingsWindowController?
+        var runtimeWindowController: RuntimeWindowController?
         let openSettingsWindow: @MainActor () -> Void = {
             settingsWindowController?.showConfiguredWindow()
         }
+        let openRuntimeWindow: @MainActor () -> Void = {
+            runtimeWindowController?.showConfiguredWindow()
+        }
         var routeSettingsWindow: (@MainActor (AppSessionCoordinator.SettingsOpenSource) -> Void)?
+        var routeRuntimeWindow: (@MainActor (AppSessionCoordinator.RuntimeOpenSource) -> Void)?
         let coordinator = AppCoordinator(
             overlayPresenter: overlayWindowController,
             permissionService: permissionService,
@@ -33,6 +39,9 @@ struct WindowSwitcherApp: App {
             windowActivationService: windowActivationService,
             settingsOpener: {
                 routeSettingsWindow?(.launcherCommand)
+            },
+            runtimeOpener: {
+                routeRuntimeWindow?(.launcherCommand)
             }
         )
         let sessionCoordinator = AppSessionCoordinator(
@@ -41,16 +50,23 @@ struct WindowSwitcherApp: App {
             hotkeyRegistry: hotkeyRegistry,
             settingsStore: settingsStore,
             settingsWindowOpener: openSettingsWindow,
+            runtimeWindowOpener: openRuntimeWindow,
             launchConfiguration: launchConfiguration
         )
         overlayWindowController.bind(viewModel: coordinator.launcherViewModel)
         routeSettingsWindow = { source in
             sessionCoordinator.openSettingsWindow(source: source)
         }
+        routeRuntimeWindow = { source in
+            sessionCoordinator.openRuntimeWindow(source: source)
+        }
         let resolvedSettingsWindowController = SettingsWindowController(appSessionCoordinator: sessionCoordinator)
+        let resolvedRuntimeWindowController = RuntimeWindowController(appSessionCoordinator: sessionCoordinator)
         settingsWindowController = resolvedSettingsWindowController
+        runtimeWindowController = resolvedRuntimeWindowController
         _appSessionCoordinator = StateObject(wrappedValue: sessionCoordinator)
         self.settingsWindowController = resolvedSettingsWindowController
+        self.runtimeWindowController = resolvedRuntimeWindowController
         appDelegate.activationPolicy = launchConfiguration.showsDebugWindow ? .regular : .accessory
         appDelegate.debugWindowController = DebugWindowController(
             appCoordinator: sessionCoordinator.appCoordinator,
@@ -104,6 +120,10 @@ private struct AppMenuBarContent: View {
 
             Button("Settings") {
                 appSessionCoordinator.openSettingsWindow(source: .menuBar)
+            }
+
+            Button("Runtime") {
+                appSessionCoordinator.openRuntimeWindow(source: .menuBar)
             }
 
             Button("Quit") {
@@ -197,6 +217,39 @@ final class SettingsWindowController: NSWindowController {
     func showConfiguredWindow() {
         guard let window else {
             AppLogger.app.error("Failed to show settings window because the NSWindow instance was unavailable")
+            return
+        }
+
+        NSApp.activate(ignoringOtherApps: true)
+        showWindow(nil)
+        window.orderFrontRegardless()
+        window.makeKeyAndOrderFront(nil)
+    }
+}
+
+@MainActor
+final class RuntimeWindowController: NSWindowController {
+    init(appSessionCoordinator: AppSessionCoordinator) {
+        let rootView = RuntimeView(appSessionCoordinator: appSessionCoordinator)
+        let hostingController = NSHostingController(rootView: rootView)
+        let window = NSWindow(contentViewController: hostingController)
+        window.title = "Runtime"
+        window.styleMask = [.titled, .closable, .miniaturizable]
+        window.setContentSize(NSSize(width: 640, height: 620))
+        window.isReleasedWhenClosed = false
+        window.center()
+        super.init(window: window)
+        self.shouldCascadeWindows = false
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func showConfiguredWindow() {
+        guard let window else {
+            AppLogger.app.error("Failed to show runtime window because the NSWindow instance was unavailable")
             return
         }
 

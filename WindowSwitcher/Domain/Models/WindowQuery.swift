@@ -3,6 +3,7 @@ import Foundation
 enum QueryCommand: Equatable {
     case win
     case settings
+    case runtime
     case unknown(String)
 
     var rawValue: String {
@@ -11,6 +12,8 @@ enum QueryCommand: Equatable {
             return "/win"
         case .settings:
             return "/settings"
+        case .runtime:
+            return "/runtime"
         case let .unknown(command):
             return command
         }
@@ -39,6 +42,7 @@ struct WindowQuery: Equatable {
     var rawValue: String { raw }
     var appName: String? { app }
     var opensSettings: Bool { command == .settings && isValid }
+    var opensRuntime: Bool { command == .runtime && isValid }
     var isUnknownCommand: Bool {
         if case .unknown = command {
             return true

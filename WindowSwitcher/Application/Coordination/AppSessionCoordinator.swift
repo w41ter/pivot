@@ -10,6 +10,13 @@ final class AppSessionCoordinator: ObservableObject {
         case external = "external"
     }
 
+    enum RuntimeOpenSource: String {
+        case launcherCommand = "launcher-command"
+        case menuBar = "menu-bar"
+        case settings = "settings"
+        case external = "external"
+    }
+
     let appCoordinator: AppCoordinator
     let statusCoordinator: StatusCoordinator
     let settingsCoordinator: SettingsCoordinator
@@ -18,6 +25,7 @@ final class AppSessionCoordinator: ObservableObject {
 
     private let hotkeyService: GlobalHotkeyListening
     private let settingsWindowOpener: @MainActor () -> Void
+    private let runtimeWindowOpener: @MainActor () -> Void
     private var cancellables: Set<AnyCancellable> = []
     private var hasStarted = false
     private var startupHotkeyRetryTask: Task<Void, Never>?
@@ -28,12 +36,14 @@ final class AppSessionCoordinator: ObservableObject {
         hotkeyRegistry: HotkeyRegistryManaging,
         settingsStore: SettingsStoring,
         settingsWindowOpener: @escaping @MainActor () -> Void,
+        runtimeWindowOpener: @escaping @MainActor () -> Void,
         launchConfiguration: AppLaunchConfiguration,
         statusCoordinator: StatusCoordinator = StatusCoordinator()
     ) {
         self.appCoordinator = appCoordinator
         self.hotkeyService = hotkeyService
         self.settingsWindowOpener = settingsWindowOpener
+        self.runtimeWindowOpener = runtimeWindowOpener
         self.launchConfiguration = launchConfiguration
         self.statusCoordinator = statusCoordinator
         self.settingsCoordinator = SettingsCoordinator(settingsStore: settingsStore)
@@ -116,6 +126,26 @@ final class AppSessionCoordinator: ObservableObject {
             "Opening settings window from \(source.rawValue, privacy: .public)"
         )
         settingsWindowOpener()
+    }
+
+    func openRuntimeWindow(source: RuntimeOpenSource = .external) {
+        AppLogger.coordination.info(
+            "Opening runtime window from \(source.rawValue, privacy: .public)"
+        )
+        runtimeWindowOpener()
+    }
+
+    func updateRuntimeSettings(_ runtime: RuntimeSettings) {
+        settingsCoordinator.updateRuntimeSettings(runtime)
+        runtimeCoordinator.applySettings(runtime)
+    }
+
+    func reloadRuntime() {
+        runtimeCoordinator.reload()
+    }
+
+    func stopRuntime() {
+        runtimeCoordinator.stop()
     }
 
     private func scheduleStartupHotkeyRetryIfNeeded() {

@@ -56,6 +56,7 @@
 		A00000000000000000000088 /* DisplayGraphResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000089 /* DisplayGraphResolver.swift */; };
 		A0000000000000000000008A /* WindowLayoutStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000008B /* WindowLayoutStore.swift */; };
 		A0000000000000000000008C /* AXWindowMutationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000008D /* AXWindowMutationService.swift */; };
+		A0000000000000000000008E /* JavaScriptRuntimeHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000008F /* JavaScriptRuntimeHost.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -110,6 +111,7 @@
 		A00000000000000000000089 /* DisplayGraphResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayGraphResolver.swift; sourceTree = "<group>"; };
 		A0000000000000000000008B /* WindowLayoutStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowLayoutStore.swift; sourceTree = "<group>"; };
 		A0000000000000000000008D /* AXWindowMutationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AXWindowMutationService.swift; sourceTree = "<group>"; };
+		A0000000000000000000008F /* JavaScriptRuntimeHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JavaScriptRuntimeHost.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -197,6 +199,7 @@
 				A00000000000000000000041 /* Hotkey */,
 				A0000000000000000000003A /* Logging */,
 				A00000000000000000000073 /* Persistence */,
+				A00000000000000000000090 /* Runtime */,
 				A0000000000000000000004A /* Screens */,
 			);
 			path = Platform;
@@ -322,6 +325,14 @@
 				A00000000000000000000072 /* SettingsStore.swift */,
 			);
 			path = Persistence;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000090 /* Runtime */ = {
+			isa = PBXGroup;
+			children = (
+				A0000000000000000000008F /* JavaScriptRuntimeHost.swift */,
+			);
+			path = Runtime;
 			sourceTree = "<group>";
 		};
 		A00000000000000000000059 /* Search */ = {
@@ -450,6 +461,7 @@
 				A00000000000000000000071 /* SettingsStore.swift in Sources */,
 				A00000000000000000000074 /* SharedAppStatus.swift in Sources */,
 				A0000000000000000000008A /* WindowLayoutStore.swift in Sources */,
+				A0000000000000000000008E /* JavaScriptRuntimeHost.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
