@@ -1,6 +1,6 @@
 # JS Runtime API
 
-本文定义 Window Switcher 当前支持的 JavaScript runtime 接口约定，包括行为、错误处理和推荐用法。
+本文定义 Pivot 当前支持的 JavaScript runtime 接口约定，包括行为、错误处理和推荐用法。
 
 ## 1. 命名空间
 

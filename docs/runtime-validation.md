@@ -12,6 +12,6 @@
 
 已知限制：
 
-- 需要先授予 `Window Switcher` Accessibility 权限，否则 runtime 热键触发窗口操作时会失败。
+- 需要先授予 `Pivot` Accessibility 权限，否则 runtime 热键触发窗口操作时会失败。
 - 部分应用、系统窗口或受限窗口不支持通过 Accessibility 移动或 resize，Runtime 可能显示失败信息。
 - 跨显示器移动依赖当前显示器拓扑；当目标方向没有相邻显示器时，不会发生移动。

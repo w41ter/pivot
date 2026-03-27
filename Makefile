@@ -1,15 +1,15 @@
 SHELL := /bin/zsh
 
-PROJECT := WindowSwitcher.xcodeproj
-SCHEME := WindowSwitcher
+PROJECT := Pivot.xcodeproj
+SCHEME := Pivot
 CONFIGURATION ?= Debug
 DERIVED_DATA := build/DerivedData
-APP_NAME := WindowSwitcher.app
+APP_NAME := Pivot.app
 APP_PATH := $(DERIVED_DATA)/Build/Products/$(CONFIGURATION)/$(APP_NAME)
-INFO_PLIST := WindowSwitcher/Resources/Info.plist
+INFO_PLIST := Pivot/Resources/Info.plist
 PBXPROJ := $(PROJECT)/project.pbxproj
-SWIFT_SOURCES := $(shell find WindowSwitcher -name '*.swift' | sort)
-MODULE_CACHE := /tmp/window-switcher-module-cache
+SWIFT_SOURCES := $(shell find Pivot -name '*.swift' | sort)
+MODULE_CACHE := /tmp/pivot-module-cache
 
 .PHONY: help env open build run clean lint plist-lint project-lint typecheck format format-check require-full-xcode
 

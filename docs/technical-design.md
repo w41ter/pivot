@@ -1,4 +1,4 @@
-# Window Switcher Technical Design
+# Pivot Technical Design
 
 ## 1. Purpose
 
@@ -64,7 +64,7 @@ Required change:
 
 Implications:
 
-- `WindowSwitcherApp` must stop presenting the debug UI as the default app experience
+- `PivotApp` must stop presenting the debug UI as the default app experience
 - the debug window should be gated behind launch configuration or a developer-only scene
 - app startup must initialize services without depending on a visible root window
 
@@ -754,14 +754,14 @@ Additional note:
 
 ## 14. Proposed Code Organization
 
-The current `WindowSwitcher/` directory structure can be preserved with additions and some responsibility shifts.
+The current `Pivot/` directory structure can be preserved with additions and some responsibility shifts.
 
 Suggested structure:
 
 ```text
-WindowSwitcher/
+Pivot/
   App/
-    WindowSwitcherApp.swift
+    PivotApp.swift
     AppSessionCoordinator.swift
     SettingsView.swift
 

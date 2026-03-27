@@ -1,4 +1,4 @@
-# Window Switcher Development Plan
+# Pivot Development Plan
 
 ## 1. Purpose
 

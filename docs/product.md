@@ -1,4 +1,4 @@
-# Window Switcher Product Document
+# Pivot Product Document
 
 ## 1. Purpose
 
@@ -15,7 +15,7 @@ This document is intentionally product-focused. It should describe behavior, not
 
 ## 2. Product Summary
 
-Window Switcher is a keyboard-first macOS utility for finding and activating application windows.
+Pivot is a keyboard-first macOS utility for finding and activating application windows.
 
 The default product form is:
 
