@@ -5,6 +5,7 @@ import SwiftUI
 struct WindowSwitcherApp: App {
     @NSApplicationDelegateAdaptor(WindowSwitcherAppDelegate.self) private var appDelegate
     @StateObject private var appSessionCoordinator: AppSessionCoordinator
+    private let settingsWindowController: SettingsWindowController
 
     init() {
         let launchConfiguration = AppLaunchConfiguration()
@@ -16,11 +17,9 @@ struct WindowSwitcherApp: App {
         let windowDiscoveryService = AXWindowDiscoveryService()
         let metadataResolver = WindowMetadataResolver(screenService: screenService)
         let windowActivationService = AXWindowActivationService()
+        var settingsWindowController: SettingsWindowController?
         let openSettingsWindow: @MainActor () -> Void = {
-            DispatchQueue.main.async {
-                NSApp.activate(ignoringOtherApps: true)
-                NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
-            }
+            settingsWindowController?.showConfiguredWindow()
         }
         var routeSettingsWindow: (@MainActor (AppSessionCoordinator.SettingsOpenSource) -> Void)?
         let coordinator = AppCoordinator(
@@ -46,7 +45,10 @@ struct WindowSwitcherApp: App {
         routeSettingsWindow = { source in
             sessionCoordinator.openSettingsWindow(source: source)
         }
+        let resolvedSettingsWindowController = SettingsWindowController(appSessionCoordinator: sessionCoordinator)
+        settingsWindowController = resolvedSettingsWindowController
         _appSessionCoordinator = StateObject(wrappedValue: sessionCoordinator)
+        self.settingsWindowController = resolvedSettingsWindowController
         appDelegate.activationPolicy = launchConfiguration.showsDebugWindow ? .regular : .accessory
         appDelegate.debugWindowController = DebugWindowController(
             appCoordinator: sessionCoordinator.appCoordinator,
@@ -167,5 +169,38 @@ final class DebugWindowController: NSWindowController {
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+}
+
+@MainActor
+final class SettingsWindowController: NSWindowController {
+    init(appSessionCoordinator: AppSessionCoordinator) {
+        let rootView = SettingsView(appSessionCoordinator: appSessionCoordinator)
+        let hostingController = NSHostingController(rootView: rootView)
+        let window = NSWindow(contentViewController: hostingController)
+        window.title = "Settings"
+        window.styleMask = [.titled, .closable, .miniaturizable]
+        window.setContentSize(NSSize(width: 560, height: 520))
+        window.isReleasedWhenClosed = false
+        window.center()
+        super.init(window: window)
+        self.shouldCascadeWindows = false
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func showConfiguredWindow() {
+        guard let window else {
+            AppLogger.app.error("Failed to show settings window because the NSWindow instance was unavailable")
+            return
+        }
+
+        NSApp.activate(ignoringOtherApps: true)
+        showWindow(nil)
+        window.orderFrontRegardless()
+        window.makeKeyAndOrderFront(nil)
     }
 }

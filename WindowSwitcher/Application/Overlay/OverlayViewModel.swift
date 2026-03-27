@@ -137,8 +137,8 @@ final class LauncherViewModel: LauncherViewModeling {
     func confirmSelection() async {
         let query = queryParser.parse(state.inputText)
         if query.opensSettings {
-            settingsOpener()
             dismiss()
+            settingsOpener()
             return
         }
 
@@ -229,8 +229,8 @@ final class LauncherViewModel: LauncherViewModeling {
         case .completeInput:
             complete(command: command)
         case .openSettings:
-            settingsOpener()
             dismiss()
+            settingsOpener()
         }
     }
 
