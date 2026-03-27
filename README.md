@@ -1,34 +1,16 @@
 # Pivot
 
-Pivot is a keyboard-first macOS launcher for switching windows, jumping between contexts, and automating desktop actions with JavaScript.
+Pivot is a personal macOS project for switching windows from the keyboard.
 
-It is built for people who keep many windows open, work mostly from the keyboard, and want a faster path than Mission Control or app-by-app switching.
+I built it for my own workflow, and it currently focuses on a compact launcher, window search, and a small JavaScript runtime for custom hotkeys and basic window actions.
 
-## Highlights
+## What It Does
 
-- Instant launcher summoned by a global shortcut
-- Fast window search with ranking, filters, and keyboard navigation
-- Background-first macOS app with menu bar status and settings
-- JavaScript runtime for desktop hotkeys and window actions
-- Focused window automation including move, maximize, and restore
-
-## Product Direction
-
-Pivot is moving beyond a basic window switcher. The long-term product shape is:
-
-- a lightweight launcher for jumping to open windows
-- a command surface for settings and runtime controls
-- a small automation layer for power-user hotkeys and scripts
-
-## Current Capabilities
-
-- Find and activate application windows
-- Run from the background with a summon-on-demand launcher
-- Configure a global shortcut in settings
-- Load a JavaScript runtime script
-- Register runtime hotkeys
-- Move the focused window across displays
-- Maximize and restore the focused window
+- Global shortcut to open a compact launcher
+- Search and activate open application windows
+- Menu bar app with settings and runtime status
+- JavaScript runtime for custom hotkeys
+- Focused window actions like move, maximize, and restore
 
 ## Repository Structure
 
@@ -53,13 +35,15 @@ swift test
 make build
 ```
 
+## Notes
+
+- This is a personal project, not a polished commercial product
+- It is developed for my own use first
+- I may keep changing it when my workflow changes
+
 ## Docs
 
 - Product: `docs/product.md`
 - Technical design: `docs/technical-design.md`
 - JS runtime API: `docs/js-api.md`
 - Runtime validation notes: `docs/runtime-validation.md`
-
-## Positioning
-
-Pivot is for users who think in windows, contexts, and hotkeys, not icons and dock clicks.
