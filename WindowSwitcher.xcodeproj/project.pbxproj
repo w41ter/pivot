@@ -52,6 +52,10 @@
 		A0000000000000000000007D /* RuntimeStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000083 /* RuntimeStatus.swift */; };
 		A0000000000000000000007E /* ScriptHotkeyRegistration.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000084 /* ScriptHotkeyRegistration.swift */; };
 		A0000000000000000000007F /* HotkeyRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000085 /* HotkeyRegistry.swift */; };
+		A00000000000000000000086 /* DisplayDirection.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000087 /* DisplayDirection.swift */; };
+		A00000000000000000000088 /* DisplayGraphResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000089 /* DisplayGraphResolver.swift */; };
+		A0000000000000000000008A /* WindowLayoutStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000008B /* WindowLayoutStore.swift */; };
+		A0000000000000000000008C /* AXWindowMutationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000008D /* AXWindowMutationService.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -102,6 +106,10 @@
 		A00000000000000000000083 /* RuntimeStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuntimeStatus.swift; sourceTree = "<group>"; };
 		A00000000000000000000084 /* ScriptHotkeyRegistration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptHotkeyRegistration.swift; sourceTree = "<group>"; };
 		A00000000000000000000085 /* HotkeyRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyRegistry.swift; sourceTree = "<group>"; };
+		A00000000000000000000087 /* DisplayDirection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayDirection.swift; sourceTree = "<group>"; };
+		A00000000000000000000089 /* DisplayGraphResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayGraphResolver.swift; sourceTree = "<group>"; };
+		A0000000000000000000008B /* WindowLayoutStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowLayoutStore.swift; sourceTree = "<group>"; };
+		A0000000000000000000008D /* AXWindowMutationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AXWindowMutationService.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -239,6 +247,7 @@
 				A00000000000000000000050 /* ActivationResult.swift */,
 				A00000000000000000000064 /* AppStatus.swift */,
 				A00000000000000000000045 /* DiscoveredWindow.swift */,
+				A00000000000000000000087 /* DisplayDirection.swift */,
 				A00000000000000000000066 /* GlobalHotkeyRegistrationStatus.swift */,
 				A00000000000000000000081 /* RuntimeLoadError.swift */,
 				A00000000000000000000082 /* RuntimeSettings.swift */,
@@ -283,6 +292,8 @@
 				A0000000000000000000002F /* AccessibilityPermissionService.swift */,
 				A00000000000000000000049 /* AXWindowDiscoveryService.swift */,
 				A0000000000000000000004E /* AXWindowActivationService.swift */,
+				A0000000000000000000008D /* AXWindowMutationService.swift */,
+				A0000000000000000000008B /* WindowLayoutStore.swift */,
 			);
 			path = Accessibility;
 			sourceTree = "<group>";
@@ -299,6 +310,7 @@
 		A0000000000000000000004A /* Screens */ = {
 			isa = PBXGroup;
 			children = (
+				A00000000000000000000089 /* DisplayGraphResolver.swift */,
 				A00000000000000000000047 /* ScreenService.swift */,
 			);
 			path = Screens;
@@ -406,10 +418,13 @@
 				A0000000000000000000000F /* GlobalHotkeyService.swift in Sources */,
 				A00000000000000000000042 /* ScreenDescriptor.swift in Sources */,
 				A00000000000000000000044 /* DiscoveredWindow.swift in Sources */,
+				A00000000000000000000086 /* DisplayDirection.swift in Sources */,
 				A00000000000000000000046 /* ScreenService.swift in Sources */,
+				A00000000000000000000088 /* DisplayGraphResolver.swift in Sources */,
 				A00000000000000000000048 /* AXWindowDiscoveryService.swift in Sources */,
 				A0000000000000000000004B /* WindowMetadataResolver.swift in Sources */,
 				A0000000000000000000004D /* AXWindowActivationService.swift in Sources */,
+				A0000000000000000000008C /* AXWindowMutationService.swift in Sources */,
 				A0000000000000000000004F /* ActivationResult.swift in Sources */,
 				A00000000000000000000051 /* QueryParser.swift in Sources */,
 				A00000000000000000000054 /* OverlayViewModel.swift in Sources */,
@@ -434,6 +449,7 @@
 				A0000000000000000000006F /* SettingsCoordinator.swift in Sources */,
 				A00000000000000000000071 /* SettingsStore.swift in Sources */,
 				A00000000000000000000074 /* SharedAppStatus.swift in Sources */,
+				A0000000000000000000008A /* WindowLayoutStore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

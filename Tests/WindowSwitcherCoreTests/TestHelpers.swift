@@ -1,6 +1,22 @@
 import CoreGraphics
 @testable import WindowSwitcherCore
 
+func makeScreen(
+    id: String,
+    index: Int,
+    name: String,
+    frame: CGRect,
+    visibleFrame: CGRect? = nil
+) -> ScreenDescriptor {
+    ScreenDescriptor(
+        id: id,
+        index: index,
+        name: name,
+        frame: frame,
+        visibleFrame: visibleFrame
+    )
+}
+
 final class TestHotkeyRegistrar: HotkeyRegistering {
     private let failingHotkeys: Set<GlobalHotkey>
     private(set) var unregisterCalls: [UInt32] = []

@@ -16,6 +16,10 @@ let package = Package(
         .target(
             name: "WindowSwitcherCore",
             path: ".",
+            exclude: [
+                "build",
+                ".build"
+            ],
             sources: [
                 "WindowSwitcher/App/AppLaunchConfiguration.swift",
                 "WindowSwitcher/Application/Coordination/RuntimeCoordinator.swift",
@@ -26,6 +30,7 @@ let package = Package(
                 "WindowSwitcher/Application/Overlay/OverlayViewModel.swift",
                 "WindowSwitcher/Domain/Models/AppStatus.swift",
                 "WindowSwitcher/Domain/Models/GlobalHotkeyRegistrationStatus.swift",
+                "WindowSwitcher/Domain/Models/DisplayDirection.swift",
                 "WindowSwitcher/Domain/Models/RuntimeLoadError.swift",
                 "WindowSwitcher/Domain/Models/RuntimeSettings.swift",
                 "WindowSwitcher/Domain/Models/RuntimeStatus.swift",
@@ -38,10 +43,14 @@ let package = Package(
                 "WindowSwitcher/Domain/Models/WindowRecord.swift",
                 "WindowSwitcher/Domain/Models/WindowSearchResult.swift",
                 "WindowSwitcher/Platform/Accessibility/AccessibilityStatus.swift",
+                "WindowSwitcher/Platform/Accessibility/AXWindowMutationService.swift",
+                "WindowSwitcher/Platform/Accessibility/WindowLayoutStore.swift",
                 "WindowSwitcher/Platform/Hotkey/GlobalHotkeyService.swift",
                 "WindowSwitcher/Platform/Hotkey/HotkeyRegistry.swift",
                 "WindowSwitcher/Platform/Logging/AppLogger.swift",
                 "WindowSwitcher/Platform/Persistence/SettingsStore.swift",
+                "WindowSwitcher/Platform/Screens/DisplayGraphResolver.swift",
+                "WindowSwitcher/Platform/Screens/ScreenService.swift",
                 "WindowSwitcher/Domain/Search/QueryParser.swift",
                 "WindowSwitcher/Domain/Search/SearchEngine.swift",
                 "WindowSwitcher/Domain/Search/SearchScorer.swift",

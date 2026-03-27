@@ -54,7 +54,8 @@ final class ScreenService: ScreenProviding {
             id: screenNumber,
             index: index + 1,
             name: screen.localizedName,
-            frame: screen.frame
+            frame: screen.frame,
+            visibleFrame: screen.visibleFrame
         )
     }
 }
