@@ -25,6 +25,8 @@ final class DocumentationConsistencyTests: XCTestCase {
     func testRuntimeValidationNotesIncludeExampleScriptAndKnownLimitations() throws {
         let validationNotes = try loadDocument(at: "docs/runtime-validation.md")
         let exampleScript = try loadDocument(at: "examples/runtime-example.js")
+        let apiDocument = try loadDocument(at: "docs/js-api.md")
+        let exampleJSON = try loadDocument(at: "examples/runtime-move-window-hotkeys.json")
 
         XCTAssertTrue(validationNotes.contains("examples/runtime-example.js"))
         XCTAssertTrue(validationNotes.contains("Accessibility"))
@@ -32,6 +34,13 @@ final class DocumentationConsistencyTests: XCTestCase {
         XCTAssertTrue(exampleScript.contains("launcher.hotkey.register"))
         XCTAssertTrue(exampleScript.contains("moveFocusedToDisplay"))
         XCTAssertTrue(exampleScript.contains("toggleMaximizeFocused"))
+        XCTAssertTrue(exampleScript.contains("launcher.runtime.onError"))
+        XCTAssertTrue(apiDocument.contains("launcher.runtime.onError"))
+        XCTAssertTrue(apiDocument.contains("launcher.system.playAlertSound"))
+        XCTAssertTrue(exampleJSON.contains("option+shift+up"))
+        XCTAssertTrue(exampleJSON.contains("option+shift+down"))
+        XCTAssertTrue(exampleJSON.contains("option+shift+left"))
+        XCTAssertTrue(exampleJSON.contains("option+shift+right"))
     }
 
     private func loadDocument(at relativePath: String) throws -> String {

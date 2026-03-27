@@ -36,6 +36,10 @@ struct HotkeyModifiers: OptionSet, Codable, Hashable, Sendable {
 
 enum HotkeyKey: String, Codable, CaseIterable, Identifiable, Hashable, Sendable {
     case space
+    case up
+    case down
+    case left
+    case right
     case a
     case b
     case c
@@ -78,6 +82,10 @@ enum HotkeyKey: String, Codable, CaseIterable, Identifiable, Hashable, Sendable 
     var keyCode: UInt32 {
         switch self {
         case .space: UInt32(kVK_Space)
+        case .up: UInt32(kVK_UpArrow)
+        case .down: UInt32(kVK_DownArrow)
+        case .left: UInt32(kVK_LeftArrow)
+        case .right: UInt32(kVK_RightArrow)
         case .a: UInt32(kVK_ANSI_A)
         case .b: UInt32(kVK_ANSI_B)
         case .c: UInt32(kVK_ANSI_C)
@@ -120,6 +128,10 @@ enum HotkeyKey: String, Codable, CaseIterable, Identifiable, Hashable, Sendable 
     var displayName: String {
         switch self {
         case .space: "Space"
+        case .up: "Up"
+        case .down: "Down"
+        case .left: "Left"
+        case .right: "Right"
         case .zero: "0"
         case .one: "1"
         case .two: "2"

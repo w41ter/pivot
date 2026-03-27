@@ -246,7 +246,7 @@ final class RuntimeWindowController: NSWindowController {
         let window = NSWindow(contentViewController: hostingController)
         window.title = "Runtime"
         window.styleMask = [.titled, .closable, .miniaturizable]
-        window.setContentSize(NSSize(width: 640, height: 620))
+        window.setContentSize(NSSize(width: 700, height: 760))
         window.isReleasedWhenClosed = false
         window.center()
         super.init(window: window)

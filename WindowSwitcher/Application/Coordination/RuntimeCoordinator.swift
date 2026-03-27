@@ -6,11 +6,13 @@ protocol RuntimeCoordinating: AnyObject, ObservableObject {
     var settings: RuntimeSettings { get }
     var status: RuntimeStatus { get }
     var scriptHotkeys: [ScriptHotkeyRegistration] { get }
+    var recentLogText: String { get }
 
     func start()
     func stop()
     func reload()
     func applySettings(_ settings: RuntimeSettings)
+    func clearRecentLogs()
 }
 
 @MainActor
@@ -18,10 +20,16 @@ final class RuntimeCoordinator: RuntimeCoordinating {
     @Published private(set) var settings: RuntimeSettings
     @Published private(set) var status: RuntimeStatus
     @Published private(set) var scriptHotkeys: [ScriptHotkeyRegistration] = []
+    @Published private var recentLogLines: [String] = []
 
     private let hotkeyRegistry: HotkeyRegistryManaging
     private let runtimeHost: JavaScriptRuntimeHosting
     private var hasStarted = false
+    private let maxRecentLogLines = 200
+
+    var recentLogText: String {
+        recentLogLines.joined(separator: "\n")
+    }
 
     init(
         settings: RuntimeSettings,
@@ -34,6 +42,9 @@ final class RuntimeCoordinator: RuntimeCoordinating {
         self.status = settings.isEnabled ? .stopped(scriptFilePath: settings.normalizedScriptFilePath) : .disabled
         self.runtimeHost.onRuntimeError = { [weak self] error in
             self?.handleRuntimeError(error)
+        }
+        self.runtimeHost.onLogMessage = { [weak self] line in
+            self?.appendLogLine(line)
         }
         refreshScriptHotkeys()
     }
@@ -127,6 +138,10 @@ final class RuntimeCoordinator: RuntimeCoordinating {
         reconcileStatus()
     }
 
+    func clearRecentLogs() {
+        recentLogLines.removeAll()
+    }
+
     private func reconcileStatus() {
         guard settings.isEnabled else {
             status = .disabled
@@ -172,5 +187,12 @@ final class RuntimeCoordinator: RuntimeCoordinating {
             error: error
         )
         refreshScriptHotkeys()
+    }
+
+    private func appendLogLine(_ line: String) {
+        recentLogLines.append(line)
+        if recentLogLines.count > maxRecentLogLines {
+            recentLogLines.removeFirst(recentLogLines.count - maxRecentLogLines)
+        }
     }
 }

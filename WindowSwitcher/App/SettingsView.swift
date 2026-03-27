@@ -364,6 +364,29 @@ struct RuntimeView: View {
                 }
             }
 
+            Section("Recent Logs") {
+                HStack {
+                    Text("Latest JS runtime logs and API errors.")
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Clear") {
+                        runtimeCoordinator.clearRecentLogs()
+                    }
+                    .disabled(runtimeCoordinator.recentLogText.isEmpty)
+                }
+
+                TextEditor(
+                    text: .constant(
+                        runtimeCoordinator.recentLogText.isEmpty
+                            ? "No recent runtime logs."
+                            : runtimeCoordinator.recentLogText
+                    )
+                )
+                .font(.system(.caption, design: .monospaced))
+                .frame(minHeight: 180)
+                .disabled(true)
+            }
+
             Section("Registered Hotkeys") {
                 if runtimeCoordinator.scriptHotkeys.isEmpty {
                     Text("No runtime hotkeys are currently registered.")

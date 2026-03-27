@@ -275,4 +275,29 @@ final class RuntimeCoordinatorTests: XCTestCase {
             .failed(scriptFilePath: "/tmp/runtime.js", error: .loadFailed(message: "callback failed"))
         )
     }
+
+    @MainActor
+    func testCoordinatorStoresRecentRuntimeLogLines() {
+        let host = TestJavaScriptRuntimeHost()
+        let coordinator = RuntimeCoordinator(
+            settings: .default,
+            hotkeyRegistry: HotkeyRegistry(registrar: TestHotkeyRegistrar()),
+            runtimeHost: host
+        )
+
+        host.onLogMessage?("runtime ready")
+        host.onLogMessage?("[error] window.maximizeFocused: unsupported")
+
+        XCTAssertEqual(
+            coordinator.recentLogText,
+            """
+            runtime ready
+            [error] window.maximizeFocused: unsupported
+            """
+        )
+
+        coordinator.clearRecentLogs()
+
+        XCTAssertEqual(coordinator.recentLogText, "")
+    }
 }

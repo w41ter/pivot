@@ -89,10 +89,18 @@ final class AXWindowMutationService: WindowMutating {
 
     func maximizeFocusedWindow() throws {
         let target = try focusedWindow()
-        if layoutStore.restoreFrame(for: target.identity) == nil {
+        let shouldRecordRestoreFrame = layoutStore.restoreFrame(for: target.identity) == nil
+        if shouldRecordRestoreFrame {
             layoutStore.recordRestoreFrame(target.frame, for: target.identity)
         }
-        try backend.setFrame(target.screen.visibleFrame, for: target.identity)
+        do {
+            try backend.setFrame(target.screen.visibleFrame, for: target.identity)
+        } catch {
+            if shouldRecordRestoreFrame {
+                layoutStore.clearRestoreFrame(for: target.identity)
+            }
+            throw error
+        }
     }
 
     func restoreFocusedWindow() throws {
@@ -100,18 +108,33 @@ final class AXWindowMutationService: WindowMutating {
         guard let restoreFrame = layoutStore.takeRestoreFrame(for: target.identity) else {
             throw AXWindowMutationError.noStoredRestoreFrame
         }
-        try backend.setFrame(restoreFrame, for: target.identity)
+        do {
+            try backend.setFrame(restoreFrame, for: target.identity)
+        } catch {
+            layoutStore.recordRestoreFrame(restoreFrame, for: target.identity)
+            throw error
+        }
     }
 
     func toggleMaximizeFocusedWindow() throws {
         let target = try focusedWindow()
         if let restoreFrame = layoutStore.takeRestoreFrame(for: target.identity) {
-            try backend.setFrame(restoreFrame, for: target.identity)
+            do {
+                try backend.setFrame(restoreFrame, for: target.identity)
+            } catch {
+                layoutStore.recordRestoreFrame(restoreFrame, for: target.identity)
+                throw error
+            }
             return
         }
 
         layoutStore.recordRestoreFrame(target.frame, for: target.identity)
-        try backend.setFrame(target.screen.visibleFrame, for: target.identity)
+        do {
+            try backend.setFrame(target.screen.visibleFrame, for: target.identity)
+        } catch {
+            layoutStore.clearRestoreFrame(for: target.identity)
+            throw error
+        }
     }
 
     private func translatedFrame(_ frame: CGRect, from sourceArea: CGRect, to destinationArea: CGRect) -> CGRect {

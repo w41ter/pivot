@@ -70,6 +70,7 @@ final class TestHotkeyRegistrar: HotkeyRegistering {
 final class TestJavaScriptRuntimeHost: JavaScriptRuntimeHosting {
     var isLoaded = false
     var onRuntimeError: (@MainActor @Sendable (RuntimeLoadError) -> Void)?
+    var onLogMessage: (@MainActor @Sendable (String) -> Void)?
     var loadCalls: [(path: String, options: RuntimeHostLoadOptions)] = []
     var stopCallCount = 0
     var loadError: RuntimeLoadError?

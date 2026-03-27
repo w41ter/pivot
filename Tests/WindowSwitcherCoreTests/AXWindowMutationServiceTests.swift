@@ -175,6 +175,62 @@ final class AXWindowMutationServiceTests: XCTestCase {
             XCTAssertEqual(error as? AXWindowMutationError, .accessibilityPermissionDenied)
         }
     }
+
+    func testMaximizeDoesNotPersistRestoreFrameWhenResizeIsUnsupported() {
+        let screen = makeScreen(
+            id: "main",
+            index: 1,
+            name: "Main",
+            frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+            visibleFrame: CGRect(x: 0, y: 38, width: 1440, height: 822)
+        )
+        let layoutStore = WindowLayoutStore()
+        let identity = WindowLayoutIdentity(pid: 7, axWindowID: "focused")
+        let backend = TestAXWindowMutationBackend(
+            focusedWindow: AXWindowMutationSnapshot(
+                identity: identity,
+                frame: CGRect(x: 100, y: 120, width: 900, height: 700)
+            )
+        )
+        backend.setFrameError = .unsupportedOperation(reason: "Unsupported")
+        let service = AXWindowMutationService(
+            backend: backend,
+            screenProvider: TestScreenProvider(screens: [screen]),
+            displayGraphResolver: DisplayGraphResolver(),
+            layoutStore: layoutStore
+        )
+
+        XCTAssertThrowsError(try service.maximizeFocusedWindow()) { error in
+            XCTAssertEqual(error as? AXWindowMutationError, .unsupportedOperation(reason: "Unsupported"))
+        }
+        XCTAssertNil(layoutStore.restoreFrame(for: identity))
+    }
+
+    func testRestoreKeepsSavedFrameWhenResizeIsUnsupported() {
+        let screen = makeScreen(id: "main", index: 1, name: "Main", frame: CGRect(x: 0, y: 0, width: 1000, height: 800))
+        let identity = WindowLayoutIdentity(pid: 1, axWindowID: "focused")
+        let backend = TestAXWindowMutationBackend(
+            focusedWindow: AXWindowMutationSnapshot(
+                identity: identity,
+                frame: CGRect(x: 10, y: 10, width: 300, height: 200)
+            )
+        )
+        backend.setFrameError = .unsupportedOperation(reason: "Unsupported")
+        let layoutStore = WindowLayoutStore()
+        let restoreFrame = CGRect(x: 30, y: 40, width: 500, height: 400)
+        layoutStore.recordRestoreFrame(restoreFrame, for: identity)
+        let service = AXWindowMutationService(
+            backend: backend,
+            screenProvider: TestScreenProvider(screens: [screen]),
+            displayGraphResolver: DisplayGraphResolver(),
+            layoutStore: layoutStore
+        )
+
+        XCTAssertThrowsError(try service.restoreFocusedWindow()) { error in
+            XCTAssertEqual(error as? AXWindowMutationError, .unsupportedOperation(reason: "Unsupported"))
+        }
+        XCTAssertEqual(layoutStore.restoreFrame(for: identity), restoreFrame)
+    }
 }
 
 private final class TestScreenProvider: ScreenProviding {
@@ -203,6 +259,7 @@ private final class TestScreenProvider: ScreenProviding {
 private final class TestAXWindowMutationBackend: AXWindowMutationBackend {
     var currentSnapshot: AXWindowMutationSnapshot
     let focusedWindowError: AXWindowMutationError?
+    var setFrameError: AXWindowMutationError?
     private(set) var setFrames: [(WindowLayoutIdentity, CGRect)] = []
 
     init(
@@ -224,6 +281,9 @@ private final class TestAXWindowMutationBackend: AXWindowMutationBackend {
     }
 
     func setFrame(_ frame: CGRect, for identity: WindowLayoutIdentity) throws {
+        if let setFrameError {
+            throw setFrameError
+        }
         setFrames.append((identity, frame))
         currentSnapshot = AXWindowMutationSnapshot(identity: identity, frame: frame)
     }

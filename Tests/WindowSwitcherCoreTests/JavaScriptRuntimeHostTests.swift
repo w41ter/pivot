@@ -90,6 +90,40 @@ final class JavaScriptRuntimeHostTests: XCTestCase {
     }
 
     @MainActor
+    func testHostSupportsArrowKeysInRuntimeHotkeys() throws {
+        let registrar = TestHotkeyRegistrar()
+        let registry = HotkeyRegistry(registrar: registrar)
+        registry.start()
+        let host = JavaScriptRuntimeHost(
+            hotkeyRegistry: registry,
+            windowMutationService: TestWindowMutationService()
+        )
+        let scriptURL = try makeScript(
+            """
+            this.launcher.hotkey.register("option+shift+up", function() {});
+            this.launcher.hotkey.register("option+shift+down", function() {});
+            this.launcher.hotkey.register("option+shift+left", function() {});
+            this.launcher.hotkey.register("option+shift+right", function() {});
+            """
+        )
+
+        try host.loadScript(
+            from: scriptURL.path,
+            options: RuntimeHostLoadOptions(forwardConsoleLogs: false)
+        )
+
+        XCTAssertEqual(
+            registry.registrations(in: .runtime).map(\.hotkey),
+            [
+                GlobalHotkey(key: .up, modifiers: [.option, .shift]),
+                GlobalHotkey(key: .down, modifiers: [.option, .shift]),
+                GlobalHotkey(key: .left, modifiers: [.option, .shift]),
+                GlobalHotkey(key: .right, modifiers: [.option, .shift])
+            ]
+        )
+    }
+
+    @MainActor
     func testHostReloadRemovesPreviousRuntimeHotkeys() throws {
         let registrar = TestHotkeyRegistrar()
         let registry = HotkeyRegistry(registrar: registrar)
@@ -231,6 +265,74 @@ final class JavaScriptRuntimeHostTests: XCTestCase {
             return XCTFail("Missing runtime error")
         }
         XCTAssertTrue(message.contains("Accessibility permission is required"))
+    }
+
+    @MainActor
+    func testHostNotifiesJavaScriptErrorHandlerForRecoverableAPIErrors() throws {
+        let registry = HotkeyRegistry(registrar: TestHotkeyRegistrar())
+        registry.start()
+        let windowMutationService = TestWindowMutationService()
+        windowMutationService.error = AXWindowMutationError.unsupportedOperation(
+            reason: "The focused window cannot be resized."
+        )
+        var logs: [String] = []
+        let host = JavaScriptRuntimeHost(
+            hotkeyRegistry: registry,
+            windowMutationService: windowMutationService,
+            consoleLogger: { logs.append($0) }
+        )
+        let scriptURL = try makeScript(
+            """
+            launcher.runtime.onError(function (error) {
+                console.log(error.code + ":" + error.operation + ":" + error.message);
+            });
+
+            try {
+                launcher.window.maximizeFocused();
+            } catch (error) {
+                console.log("handled");
+            }
+            """
+        )
+
+        try host.loadScript(
+            from: scriptURL.path,
+            options: RuntimeHostLoadOptions(forwardConsoleLogs: true)
+        )
+
+        XCTAssertTrue(host.isLoaded)
+        XCTAssertEqual(
+            logs,
+            [
+                "[error] window.maximizeFocused: The focused window cannot be resized.",
+                "unsupported_operation:window.maximizeFocused:The focused window cannot be resized.",
+                "handled"
+            ]
+        )
+    }
+
+    @MainActor
+    func testHostExposesSystemAlertSoundAPI() throws {
+        let registry = HotkeyRegistry(registrar: TestHotkeyRegistrar())
+        registry.start()
+        var logs: [String] = []
+        let host = JavaScriptRuntimeHost(
+            hotkeyRegistry: registry,
+            windowMutationService: TestWindowMutationService(),
+            consoleLogger: { logs.append($0) }
+        )
+        let scriptURL = try makeScript(
+            """
+            console.log(typeof launcher.system.playAlertSound);
+            """
+        )
+
+        try host.loadScript(
+            from: scriptURL.path,
+            options: RuntimeHostLoadOptions(forwardConsoleLogs: true)
+        )
+
+        XCTAssertEqual(logs, ["function"])
     }
 
     private func makeScript(_ contents: String) throws -> URL {
