@@ -265,139 +265,302 @@ struct RuntimeView: View {
     }
 
     var body: some View {
-        Form {
-            Section("Runtime Status") {
-                LabeledContent("Current State") {
-                    statusBadge(
-                        title: runtimeCoordinator.status.displayName,
-                        tint: statusTint(runtimeCoordinator.status)
-                    )
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                runtimeHeroCard
+
+                HStack(alignment: .top, spacing: 18) {
+                    configurationCard
+                    controlRail
                 }
 
-                Text(statusDescription)
-                    .foregroundStyle(.secondary)
+                logsCard
+                hotkeysCard
+            }
+            .padding(24)
+        }
+        .frame(width: 760)
+        .frame(minHeight: 680)
+        .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    private var runtimeHeroCard: some View {
+        card {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(alignment: .top, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Label("Runtime", systemImage: "bolt.horizontal.circle.fill")
+                            .font(.title2.weight(.semibold))
+
+                        statusBadge(
+                            title: runtimeCoordinator.status.displayName,
+                            tint: statusTint(runtimeCoordinator.status)
+                        )
+
+                        Text(primaryScriptLabel)
+                            .font(.headline)
+                            .textSelection(.enabled)
+
+                        Text(statusDescription)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    Spacer(minLength: 0)
+
+                    VStack(alignment: .trailing, spacing: 10) {
+                        metricTile(title: "Hotkeys", value: "\(runtimeCoordinator.scriptHotkeys.count)")
+                        metricTile(title: "Console", value: runtimeCoordinator.settings.showConsoleLogs ? "On" : "Off")
+                    }
+                }
 
                 if case let .failed(_, error) = runtimeCoordinator.status {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(error.displayName)
-                            .font(.headline)
-                        Text(error.message)
-                            .foregroundStyle(.secondary)
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.red)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(error.displayName)
+                                .font(.headline)
+                            Text(error.message)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
-                }
-            }
-
-            Section("Configuration") {
-                Toggle(
-                    "Enable Runtime",
-                    isOn: Binding(
-                        get: { runtimeCoordinator.settings.isEnabled },
-                        set: { isEnabled in
-                            updateSettings { settings in
-                                settings.isEnabled = isEnabled
-                            }
-                        }
-                    )
-                )
-
-                LabeledContent("Script File") {
-                    Text(runtimeCoordinator.settings.normalizedScriptFilePath ?? "Not configured")
-                        .foregroundStyle(
-                            runtimeCoordinator.settings.normalizedScriptFilePath == nil ? .secondary : .primary
-                        )
-                        .multilineTextAlignment(.trailing)
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
 
-                TextField(
-                    "/Users/name/.switch/runtime.js",
-                    text: Binding(
-                        get: { runtimeCoordinator.settings.scriptFilePath ?? "" },
-                        set: { scriptFilePath in
-                            updateSettings { settings in
-                                settings.scriptFilePath = scriptFilePath
-                            }
-                        }
-                    )
-                )
-                .textFieldStyle(.roundedBorder)
-
-                Button("Choose Script…") {
-                    chooseScriptFile()
-                }
-
-                Toggle(
-                    "Auto Reload",
-                    isOn: Binding(
-                        get: { runtimeCoordinator.settings.autoReload },
-                        set: { autoReload in
-                            updateSettings { settings in
-                                settings.autoReload = autoReload
-                            }
-                        }
-                    )
-                )
-
-                Toggle(
-                    "Forward Console Logs",
-                    isOn: Binding(
-                        get: { runtimeCoordinator.settings.showConsoleLogs },
-                        set: { showConsoleLogs in
-                            updateSettings { settings in
-                                settings.showConsoleLogs = showConsoleLogs
-                            }
-                        }
-                    )
-                )
-            }
-
-            Section("Actions") {
-                HStack(spacing: 12) {
-                    Button("Reload") {
+                HStack(spacing: 10) {
+                    Button {
                         appSessionCoordinator.reloadRuntime()
+                    } label: {
+                        Label("Reload", systemImage: "arrow.clockwise")
+                            .frame(maxWidth: .infinity)
                     }
+                    .buttonStyle(.borderedProminent)
                     .disabled(reloadDisabled)
 
-                    Button("Stop") {
+                    Button {
                         appSessionCoordinator.stopRuntime()
+                    } label: {
+                        Label("Stop", systemImage: "stop.fill")
+                            .frame(maxWidth: .infinity)
                     }
+                    .buttonStyle(.bordered)
                     .disabled(stopDisabled)
+
+                    Button {
+                        chooseScriptFile()
+                    } label: {
+                        Label("Choose Script", systemImage: "folder")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                }
+
+                Text(actionHint)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var configurationCard: some View {
+        card(title: "Configuration", symbol: "slider.horizontal.3") {
+            VStack(alignment: .leading, spacing: 16) {
+                settingRow(
+                    title: "Enable Runtime",
+                    detail: "Turns the JavaScript runtime on for the selected script."
+                ) {
+                    Toggle(
+                        "",
+                        isOn: Binding(
+                            get: { runtimeCoordinator.settings.isEnabled },
+                            set: { isEnabled in
+                                updateSettings { settings in
+                                    settings.isEnabled = isEnabled
+                                }
+                            }
+                        )
+                    )
+                    .labelsHidden()
+                }
+
+                settingRow(
+                    title: "Auto Reload",
+                    detail: "Reload the runtime automatically when the script file changes."
+                ) {
+                    Toggle(
+                        "",
+                        isOn: Binding(
+                            get: { runtimeCoordinator.settings.autoReload },
+                            set: { autoReload in
+                                updateSettings { settings in
+                                    settings.autoReload = autoReload
+                                }
+                            }
+                        )
+                    )
+                    .labelsHidden()
+                }
+
+                settingRow(
+                    title: "Forward Console Logs",
+                    detail: "Mirror JavaScript console output into the runtime log panel."
+                ) {
+                    Toggle(
+                        "",
+                        isOn: Binding(
+                            get: { runtimeCoordinator.settings.showConsoleLogs },
+                            set: { showConsoleLogs in
+                                updateSettings { settings in
+                                    settings.showConsoleLogs = showConsoleLogs
+                                }
+                            }
+                        )
+                    )
+                    .labelsHidden()
+                }
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Script")
+                        .font(.headline)
+
+                    Text(currentScriptPath)
+                        .font(.subheadline)
+                        .foregroundStyle(runtimeCoordinator.settings.normalizedScriptFilePath == nil ? .secondary : .primary)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(Color(nsColor: .textBackgroundColor))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+                        )
+
+                    HStack(spacing: 10) {
+                        TextField(
+                            "/Users/name/.switch/runtime.js",
+                            text: Binding(
+                                get: { runtimeCoordinator.settings.scriptFilePath ?? "" },
+                                set: { scriptFilePath in
+                                    updateSettings { settings in
+                                        settings.scriptFilePath = scriptFilePath
+                                    }
+                                }
+                            )
+                        )
+                        .textFieldStyle(.roundedBorder)
+
+                        Button("Choose…") {
+                            chooseScriptFile()
+                        }
+                        .buttonStyle(.bordered)
+                    }
+
+                    Text("Absolute paths work best here. Use Choose if you want Finder validation before updating the setting.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var controlRail: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            card(title: "Controls", symbol: "play.circle") {
+                VStack(alignment: .leading, spacing: 12) {
+                    controlButton(
+                        title: "Reload Runtime",
+                        subtitle: reloadDisabled ? "Unavailable while disabled or loading." : "Restart the runtime using the current script.",
+                        systemImage: "arrow.clockwise",
+                        prominence: .primary,
+                        disabled: reloadDisabled,
+                        action: appSessionCoordinator.reloadRuntime
+                    )
+
+                    controlButton(
+                        title: "Stop Runtime",
+                        subtitle: stopDisabled ? "Nothing active to stop right now." : "Stop the current runtime process and unregister script hotkeys.",
+                        systemImage: "stop.fill",
+                        prominence: .secondary,
+                        disabled: stopDisabled,
+                        action: appSessionCoordinator.stopRuntime
+                    )
                 }
             }
 
-            Section("Recent Logs") {
-                HStack {
+            card(title: "Snapshot", symbol: "waveform.path.ecg") {
+                VStack(alignment: .leading, spacing: 12) {
+                    snapshotRow(title: "State", value: runtimeCoordinator.status.displayName, tint: statusTint(runtimeCoordinator.status))
+                    snapshotRow(title: "Auto Reload", value: runtimeCoordinator.settings.autoReload ? "Enabled" : "Off", tint: runtimeCoordinator.settings.autoReload ? .green : .secondary)
+                    snapshotRow(title: "Logs", value: runtimeCoordinator.settings.showConsoleLogs ? "Forwarding" : "Muted", tint: runtimeCoordinator.settings.showConsoleLogs ? .green : .secondary)
+                }
+            }
+        }
+        .frame(width: 240)
+    }
+
+    private var logsCard: some View {
+        card(title: "Recent Logs", symbol: "terminal") {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 12) {
                     Text("Latest JS runtime logs and API errors.")
                         .foregroundStyle(.secondary)
+
                     Spacer()
+
                     Button("Clear") {
                         runtimeCoordinator.clearRecentLogs()
                     }
+                    .buttonStyle(.bordered)
                     .disabled(runtimeCoordinator.recentLogText.isEmpty)
                 }
 
-                TextEditor(
-                    text: .constant(
-                        runtimeCoordinator.recentLogText.isEmpty
-                            ? "No recent runtime logs."
-                            : runtimeCoordinator.recentLogText
-                    )
+                ScrollView {
+                    Text(logText)
+                        .font(.system(.caption, design: .monospaced))
+                        .foregroundStyle(runtimeCoordinator.recentLogText.isEmpty ? .secondary : .primary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                        .padding(14)
+                }
+                .frame(minHeight: 220)
+                .background(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(Color(nsColor: .textBackgroundColor))
                 )
-                .font(.system(.caption, design: .monospaced))
-                .frame(minHeight: 180)
-                .disabled(true)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+                )
             }
+        }
+    }
 
-            Section("Registered Hotkeys") {
+    private var hotkeysCard: some View {
+        card(title: "Registered Hotkeys", symbol: "command") {
+            VStack(alignment: .leading, spacing: 12) {
                 if runtimeCoordinator.scriptHotkeys.isEmpty {
                     Text("No runtime hotkeys are currently registered.")
                         .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 } else {
                     ForEach(runtimeCoordinator.scriptHotkeys) { registration in
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(alignment: .firstTextBaseline, spacing: 10) {
                                 Text(registration.hotkey.displayName)
                                     .font(.headline)
+
                                 Spacer()
+
                                 statusBadge(
                                     title: registration.registrationStatus.displayName,
                                     tint: registration.failureReason == nil ? .green : .red
@@ -407,15 +570,19 @@ struct RuntimeView: View {
                             if let failureReason = registration.failureReason {
                                 Text(failureReason)
                                     .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            } else {
+                                Text("Registered and available to the active runtime script.")
+                                    .foregroundStyle(.secondary)
                             }
                         }
-                        .padding(.vertical, 2)
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(hotkeyCardBackground(for: registration.failureReason))
                     }
                 }
             }
         }
-        .padding(24)
-        .frame(width: 600)
     }
 
     private var statusDescription: String {
@@ -433,6 +600,35 @@ struct RuntimeView: View {
                 return "Runtime failed while loading \(scriptFilePath): \(error.displayName)."
             }
             return "Runtime failed before a script file was loaded: \(error.displayName)."
+        }
+    }
+
+    private var primaryScriptLabel: String {
+        runtimeCoordinator.settings.normalizedScriptFilePath ?? "No script selected"
+    }
+
+    private var currentScriptPath: String {
+        runtimeCoordinator.settings.normalizedScriptFilePath ?? "Choose a JavaScript file to activate the runtime."
+    }
+
+    private var logText: String {
+        runtimeCoordinator.recentLogText.isEmpty
+            ? "No recent runtime logs."
+            : runtimeCoordinator.recentLogText
+    }
+
+    private var actionHint: String {
+        switch runtimeCoordinator.status {
+        case .disabled:
+            return "Choose a script and enable the runtime to start registering hotkeys."
+        case .stopped:
+            return "Reload starts the current script again without leaving this window."
+        case .loading:
+            return "The runtime is currently loading. Wait for registration to finish before reloading again."
+        case .running:
+            return "The runtime is active. Reload applies script changes, and Stop unregisters runtime-owned hotkeys."
+        case .failed:
+            return "Review the error details and recent logs, then reload after correcting the script or configuration."
         }
     }
 
@@ -475,6 +671,120 @@ struct RuntimeView: View {
 
         guard panel.runModal() == .OK, let url = panel.url else { return }
         updateSettings { $0.scriptFilePath = url.path }
+    }
+
+    private func card<Content: View>(title: String? = nil, symbol: String? = nil, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if let title {
+                HStack(spacing: 8) {
+                    if let symbol {
+                        Image(systemName: symbol)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Text(title)
+                        .font(.headline)
+                }
+            }
+
+            content()
+        }
+        .padding(18)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+        )
+    }
+
+    private func metricTile(title: String, value: String) -> some View {
+        VStack(alignment: .trailing, spacing: 2) {
+            Text(value)
+                .font(.title3.weight(.semibold))
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private func settingRow<Accessory: View>(title: String, detail: String, @ViewBuilder accessory: () -> Accessory) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.headline)
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 12)
+
+            accessory()
+        }
+        .padding(12)
+        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private enum ControlButtonProminence {
+        case primary
+        case secondary
+    }
+
+    private func controlButton(
+        title: String,
+        subtitle: String,
+        systemImage: String,
+        prominence: ControlButtonProminence,
+        disabled: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Group {
+                if prominence == .primary {
+                    Button(action: action) {
+                        Label(title, systemImage: systemImage)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(disabled)
+                } else {
+                    Button(action: action) {
+                        Label(title, systemImage: systemImage)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(disabled)
+                }
+            }
+
+            Text(subtitle)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func snapshotRow(title: String, value: String, tint: Color) -> some View {
+        HStack {
+            Text(title)
+                .foregroundStyle(.secondary)
+            Spacer()
+            Text(value)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(tint)
+        }
+    }
+
+    private func hotkeyCardBackground(for failureReason: String?) -> some ShapeStyle {
+        if failureReason == nil {
+            return AnyShapeStyle(Color.green.opacity(0.08))
+        }
+
+        return AnyShapeStyle(Color.red.opacity(0.08))
     }
 
     private func statusBadge(title: String, tint: Color) -> some View {
