@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		A00000000000000000000001 /* PivotApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000021 /* PivotApp.swift */; };
 		A00000000000000000000002 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000022 /* SettingsView.swift */; };
+		A00000000000000000000092 /* RuntimeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000093 /* RuntimeView.swift */; };
 		A00000000000000000000003 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000023 /* RootView.swift */; };
 		A00000000000000000000004 /* AppCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000024 /* AppCoordinator.swift */; };
 		A00000000000000000000005 /* OverlayViewState.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000025 /* OverlayViewState.swift */; };
@@ -63,6 +64,7 @@
 		A00000000000000000000013 /* Pivot.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Pivot.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000021 /* PivotApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PivotApp.swift; sourceTree = "<group>"; };
 		A00000000000000000000022 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		A00000000000000000000093 /* RuntimeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuntimeView.swift; sourceTree = "<group>"; };
 		A00000000000000000000023 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		A00000000000000000000024 /* AppCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppCoordinator.swift; sourceTree = "<group>"; };
 		A00000000000000000000025 /* OverlayViewState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayViewState.swift; sourceTree = "<group>"; };
@@ -159,6 +161,7 @@
 			children = (
 				A0000000000000000000006C /* AppLaunchConfiguration.swift */,
 				A00000000000000000000021 /* PivotApp.swift */,
+				A00000000000000000000093 /* RuntimeView.swift */,
 				A00000000000000000000022 /* SettingsView.swift */,
 			);
 			path = App;
@@ -414,6 +417,7 @@
 			files = (
 				A00000000000000000000001 /* PivotApp.swift in Sources */,
 				A00000000000000000000002 /* SettingsView.swift in Sources */,
+				A00000000000000000000092 /* RuntimeView.swift in Sources */,
 				A00000000000000000000003 /* RootView.swift in Sources */,
 				A00000000000000000000004 /* AppCoordinator.swift in Sources */,
 				A00000000000000000000005 /* OverlayViewState.swift in Sources */,
