@@ -4,6 +4,7 @@ import Foundation
 @MainActor
 protocol LauncherViewModeling: ObservableObject {
     var isVisible: Bool { get }
+    var inputText: String { get }
     var state: LauncherState { get }
     func onAppear()
     func present(windows: [WindowRecord]?, inputText: String, permissionState: AccessibilityStatus)
@@ -20,6 +21,7 @@ protocol LauncherViewModeling: ObservableObject {
 @MainActor
 final class LauncherViewModel: LauncherViewModeling {
     @Published private(set) var isVisible = false
+    @Published private(set) var inputText: String
     @Published private(set) var state: LauncherState
 
     private let queryParser: QueryParsing
@@ -74,6 +76,7 @@ final class LauncherViewModel: LauncherViewModeling {
             accessibilityStatus: initialPermissionState,
             hotkeyRegistrationStatus: .inactive(hotkey: .overlayToggle)
         )
+        self.inputText = initialInput
 
         state = Self.makeState(
             inputText: initialInput,
@@ -96,7 +99,7 @@ final class LauncherViewModel: LauncherViewModeling {
             permissionRequester()
         }
 
-        refreshState(inputText: state.inputText, permissionState: permissionStatusProvider(), messageOverride: nil)
+        refreshState(inputText: inputText, permissionState: permissionStatusProvider(), messageOverride: nil)
     }
 
     func present(windows: [WindowRecord]?, inputText: String = "", permissionState: AccessibilityStatus) {
@@ -138,7 +141,7 @@ final class LauncherViewModel: LauncherViewModeling {
     }
 
     func confirmSelection() async {
-        let query = queryParser.parse(state.inputText)
+        let query = queryParser.parse(inputText)
         if query.opensSettings {
             dismiss()
             settingsOpener()
@@ -158,7 +161,7 @@ final class LauncherViewModel: LauncherViewModeling {
             }
 
             isLoadingWindows = false
-            refreshState(inputText: state.inputText, permissionState: permissionStatusProvider(), messageOverride: nil)
+            refreshState(inputText: inputText, permissionState: permissionStatusProvider(), messageOverride: nil)
             return
         }
 
@@ -177,14 +180,14 @@ final class LauncherViewModel: LauncherViewModeling {
                 try windowActivator(result.window)
                 activationRecorder(
                     result.window.id,
-                    SearchUseCase.queryFingerprint(for: queryParser.parse(state.inputText)),
+                    SearchUseCase.queryFingerprint(for: queryParser.parse(inputText)),
                     currentDate()
                 )
                 dismiss()
             } catch {
                 isLoadingWindows = false
                 refreshState(
-                    inputText: state.inputText,
+                    inputText: inputText,
                     permissionState: permissionState,
                     messageOverride: LauncherMessage(
                         kind: .error,
@@ -208,7 +211,7 @@ final class LauncherViewModel: LauncherViewModeling {
         self.windows = windows
         isLoadingWindows = false
         rebuildState(
-            inputText: state.inputText,
+            inputText: inputText,
             permissionState: permissionStatusProvider(),
             messageOverride: nil
         )
@@ -230,7 +233,7 @@ final class LauncherViewModel: LauncherViewModeling {
 
     func updateSharedAppStatus(_ sharedAppStatus: SharedAppStatus) {
         self.sharedAppStatus = sharedAppStatus
-        refreshState(inputText: state.inputText, permissionState: permissionStatusProvider(), messageOverride: state.message)
+        refreshState(inputText: inputText, permissionState: permissionStatusProvider(), messageOverride: state.message)
     }
 
     private func apply(command: CommandSuggestion) {
@@ -252,7 +255,7 @@ final class LauncherViewModel: LauncherViewModeling {
 
     private func updateSelection(_ selectedIndex: Int) {
         state = LauncherState(
-            inputText: state.inputText,
+            inputText: inputText,
             mode: state.mode,
             items: state.items,
             selectedIndex: selectedIndex,
@@ -306,6 +309,8 @@ final class LauncherViewModel: LauncherViewModeling {
         permissionState: AccessibilityStatus,
         messageOverride: LauncherMessage?
     ) {
+        self.inputText = inputText
+
         if shouldRequestWindowsRefresh(for: inputText, permissionState: permissionState) {
             isLoadingWindows = true
             requestWindowsRefresh()
