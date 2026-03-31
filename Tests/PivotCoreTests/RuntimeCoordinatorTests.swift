@@ -286,13 +286,13 @@ final class RuntimeCoordinatorTests: XCTestCase {
         )
 
         host.onLogMessage?("runtime ready")
-        host.onLogMessage?("[error] window.maximizeFocused: unsupported")
+        host.onLogMessage?("[error] window.maximize: unsupported")
 
         XCTAssertEqual(
             coordinator.recentLogText,
             """
             runtime ready
-            [error] window.maximizeFocused: unsupported
+            [error] window.maximize: unsupported
             """
         )
 

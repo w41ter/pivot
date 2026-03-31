@@ -5,6 +5,8 @@ import Foundation
 protocol ScreenProviding: AnyObject {
     func currentActiveScreen() -> ScreenDescriptor?
     func screen(for frame: CGRect?) -> ScreenDescriptor?
+    func canonicalFrame(for frame: CGRect?) -> CGRect?
+    func accessibilityFrame(for frame: CGRect?) -> CGRect?
     func allScreens() -> [ScreenDescriptor]
 }
 
@@ -22,6 +24,40 @@ final class ScreenService: ScreenProviding {
         guard let frame else { return nil }
         let screens = allScreens()
         return bestMatch(for: frame, among: screens, accessibilityTopY: accessibilityReferenceTopY(for: screens))
+    }
+
+    func canonicalFrame(for frame: CGRect?) -> CGRect? {
+        guard let frame else { return nil }
+        let screens = allScreens()
+
+        if bestIntersectionMatch(for: frame, among: screens) != nil {
+            return frame
+        }
+
+        guard let accessibilityTopY = accessibilityReferenceTopY(for: screens) else {
+            return frame
+        }
+
+        let normalizedFrame = normalizedAccessibilityFrame(frame, accessibilityTopY: accessibilityTopY)
+        if bestIntersectionMatch(for: normalizedFrame, among: screens) != nil {
+            return normalizedFrame
+        }
+
+        return frame
+    }
+
+    func accessibilityFrame(for frame: CGRect?) -> CGRect? {
+        guard let frame else { return nil }
+        guard let accessibilityTopY = accessibilityReferenceTopY(for: allScreens()) else {
+            return frame
+        }
+
+        return CGRect(
+            x: frame.minX,
+            y: accessibilityTopY - frame.maxY,
+            width: frame.width,
+            height: frame.height
+        )
     }
 
     func bestMatch(

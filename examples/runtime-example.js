@@ -5,24 +5,55 @@ launcher.runtime.onError(function (error) {
 });
 
 launcher.hotkey.register("option+shift+left", function () {
-    launcher.window.moveFocusedToDisplay("left");
+    try {
+        const win = launcher.window.focusedWindow();
+        if (win) {
+            win.moveOneScreenWest();
+        }
+    } catch (error) {
+        // Unified handling already ran in launcher.runtime.onError.
+    }
 });
 
 launcher.hotkey.register("option+shift+right", function () {
-    launcher.window.moveFocusedToDisplay("right");
+    try {
+        const win = launcher.window.focusedWindow();
+        if (win) {
+            win.moveOneScreenEast();
+        }
+    } catch (error) {
+        // Unified handling already ran in launcher.runtime.onError.
+    }
 });
 
 launcher.hotkey.register("option+shift+up", function () {
-    launcher.window.moveFocusedToDisplay("up");
+    try {
+        const win = launcher.window.focusedWindow();
+        if (win) {
+            win.moveOneScreenNorth();
+        }
+    } catch (error) {
+        // Unified handling already ran in launcher.runtime.onError.
+    }
 });
 
 launcher.hotkey.register("option+shift+down", function () {
-    launcher.window.moveFocusedToDisplay("down");
+    try {
+        const win = launcher.window.focusedWindow();
+        if (win) {
+            win.moveOneScreenSouth();
+        }
+    } catch (error) {
+        // Unified handling already ran in launcher.runtime.onError.
+    }
 });
 
 launcher.hotkey.register("option+shift+m", function () {
     try {
-        launcher.window.toggleMaximizeFocused();
+        const win = launcher.window.focusedWindow();
+        if (win) {
+            win.toggleMaximize();
+        }
     } catch (error) {
         // Unified handling already ran in launcher.runtime.onError.
     }

@@ -2,6 +2,303 @@ import AppKit
 import Foundation
 import JavaScriptCore
 
+@MainActor
+@objc private protocol JavaScriptWindowModuleExport: JSExport {
+    func focusedWindow() -> JavaScriptWindowObject?
+    func frontmostWindow() -> JavaScriptWindowObject?
+}
+
+@MainActor
+@objc private protocol JavaScriptScreenModuleExport: JSExport {
+    func mainScreen() -> JavaScriptScreenObject?
+    func allScreens() -> [JavaScriptScreenObject]
+}
+
+@MainActor
+@objc private protocol JavaScriptWindowObjectExport: JSExport {
+    func id() -> String
+    func frame() -> [String: Double]?
+    func screen() -> JavaScriptScreenObject?
+    func maximize()
+    func restore()
+    func toggleMaximize()
+    func setFrame(_ rect: [String: Double])
+    func setFrameInScreenBounds(_ rect: [String: Double])
+    func moveToScreen(_ screen: JavaScriptScreenObject)
+    func moveOneScreenEast()
+    func moveOneScreenWest()
+    func moveOneScreenNorth()
+    func moveOneScreenSouth()
+    func moveToUnit(_ rect: [String: Double])
+}
+
+@MainActor
+@objc private protocol JavaScriptScreenObjectExport: JSExport {
+    func id() -> String
+    func name() -> String
+    func frame() -> [String: Double]
+    func fullFrame() -> [String: Double]
+    func toEast() -> JavaScriptScreenObject?
+    func toWest() -> JavaScriptScreenObject?
+    func toNorth() -> JavaScriptScreenObject?
+    func toSouth() -> JavaScriptScreenObject?
+    func toUnitRect(_ rect: [String: Double]) -> [String: Double]?
+    func fromUnitRect(_ rect: [String: Double]) -> [String: Double]?
+}
+
+@MainActor
+private final class JavaScriptWindowModule: NSObject, JavaScriptWindowModuleExport {
+    private unowned let host: JavaScriptRuntimeHost
+    private let context: JSContext
+
+    init(host: JavaScriptRuntimeHost, context: JSContext) {
+        self.host = host
+        self.context = context
+    }
+
+    func focusedWindow() -> JavaScriptWindowObject? {
+        host.resolveWindowObject(operationName: "window.focusedWindow", in: context) {
+            try host.windowModel.focusedWindowObject()
+        }
+    }
+
+    func frontmostWindow() -> JavaScriptWindowObject? {
+        host.resolveWindowObject(operationName: "window.frontmostWindow", in: context) {
+            try host.windowModel.frontmostWindowObject()
+        }
+    }
+}
+
+@MainActor
+private final class JavaScriptScreenModule: NSObject, JavaScriptScreenModuleExport {
+    private unowned let host: JavaScriptRuntimeHost
+    private let context: JSContext
+
+    init(host: JavaScriptRuntimeHost, context: JSContext) {
+        self.host = host
+        self.context = context
+    }
+
+    func mainScreen() -> JavaScriptScreenObject? {
+        host.resolveScreenObject(operationName: "screen.mainScreen", in: context) {
+            host.windowModel.mainScreenObject()
+        }
+    }
+
+    func allScreens() -> [JavaScriptScreenObject] {
+        host.windowModel.screenObjects().map { JavaScriptScreenObject(screen: $0, host: host, context: context) }
+    }
+}
+
+@MainActor
+private final class JavaScriptWindowObject: NSObject, JavaScriptWindowObjectExport {
+    fileprivate let window: any WindowScripting
+    private unowned let host: JavaScriptRuntimeHost
+    private let context: JSContext
+
+    init(window: any WindowScripting, host: JavaScriptRuntimeHost, context: JSContext) {
+        self.window = window
+        self.host = host
+        self.context = context
+    }
+
+    func id() -> String {
+        window.id
+    }
+
+    func frame() -> [String: Double]? {
+        do {
+            return host.rectDictionary(from: try window.frame())
+        } catch {
+            host.handleWindowModelError(error, operationName: "window.frame", in: context)
+            return nil
+        }
+    }
+
+    func screen() -> JavaScriptScreenObject? {
+        host.resolveScreenObject(operationName: "window.screen", in: context) {
+            try window.screen()
+        }
+    }
+
+    func maximize() {
+        host.invokeWindowMutation(operationName: "window.maximize", in: context) {
+            try window.maximize()
+        }
+    }
+
+    func restore() {
+        host.invokeWindowMutation(operationName: "window.restore", in: context) {
+            try window.restore()
+        }
+    }
+
+    func toggleMaximize() {
+        host.invokeWindowMutation(operationName: "window.toggleMaximize", in: context) {
+            try window.toggleMaximize()
+        }
+    }
+
+    func setFrame(_ rect: [String: Double]) {
+        guard let frame = host.rect(from: rect) else {
+            host.handleJavaScriptInvocationFailure(
+                "window.setFrame expects a rect object with x, y, w, and h numbers.",
+                code: "invalid_argument",
+                operation: "window.setFrame",
+                in: context
+            )
+            return
+        }
+
+        host.invokeWindowMutation(operationName: "window.setFrame", in: context) {
+            try window.setFrame(frame)
+        }
+    }
+
+    func setFrameInScreenBounds(_ rect: [String: Double]) {
+        guard let frame = host.rect(from: rect) else {
+            host.handleJavaScriptInvocationFailure(
+                "window.setFrameInScreenBounds expects a rect object with x, y, w, and h numbers.",
+                code: "invalid_argument",
+                operation: "window.setFrameInScreenBounds",
+                in: context
+            )
+            return
+        }
+
+        host.invokeWindowMutation(operationName: "window.setFrameInScreenBounds", in: context) {
+            try window.setFrameInScreenBounds(frame)
+        }
+    }
+
+    func moveToScreen(_ screen: JavaScriptScreenObject) {
+        host.invokeWindowMutation(operationName: "window.moveToScreen", in: context) {
+            try window.moveToScreen(screen.screen)
+        }
+    }
+
+    func moveOneScreenEast() {
+        host.invokeWindowMutation(operationName: "window.moveOneScreenEast", in: context) {
+            try window.moveOneScreen(in: .right)
+        }
+    }
+
+    func moveOneScreenWest() {
+        host.invokeWindowMutation(operationName: "window.moveOneScreenWest", in: context) {
+            try window.moveOneScreen(in: .left)
+        }
+    }
+
+    func moveOneScreenNorth() {
+        host.invokeWindowMutation(operationName: "window.moveOneScreenNorth", in: context) {
+            try window.moveOneScreen(in: .up)
+        }
+    }
+
+    func moveOneScreenSouth() {
+        host.invokeWindowMutation(operationName: "window.moveOneScreenSouth", in: context) {
+            try window.moveOneScreen(in: .down)
+        }
+    }
+
+    func moveToUnit(_ rect: [String: Double]) {
+        guard let unitRect = host.rect(from: rect) else {
+            host.handleJavaScriptInvocationFailure(
+                "window.moveToUnit expects a rect object with x, y, w, and h numbers.",
+                code: "invalid_argument",
+                operation: "window.moveToUnit",
+                in: context
+            )
+            return
+        }
+
+        host.invokeWindowMutation(operationName: "window.moveToUnit", in: context) {
+            try window.moveToUnit(unitRect, on: nil)
+        }
+    }
+}
+
+@MainActor
+private final class JavaScriptScreenObject: NSObject, JavaScriptScreenObjectExport {
+    fileprivate let screen: any ScreenScripting
+    private unowned let host: JavaScriptRuntimeHost
+    private let context: JSContext
+
+    init(screen: any ScreenScripting, host: JavaScriptRuntimeHost, context: JSContext) {
+        self.screen = screen
+        self.host = host
+        self.context = context
+    }
+
+    func id() -> String {
+        screen.id
+    }
+
+    func name() -> String {
+        screen.name
+    }
+
+    func frame() -> [String: Double] {
+        host.rectDictionary(from: screen.frame())
+    }
+
+    func fullFrame() -> [String: Double] {
+        host.rectDictionary(from: screen.fullFrame())
+    }
+
+    func toEast() -> JavaScriptScreenObject? {
+        host.resolveScreenObject(operationName: "screen.toEast", in: context) {
+            screen.neighboringScreen(in: .right, from: nil, strict: false)
+        }
+    }
+
+    func toWest() -> JavaScriptScreenObject? {
+        host.resolveScreenObject(operationName: "screen.toWest", in: context) {
+            screen.neighboringScreen(in: .left, from: nil, strict: false)
+        }
+    }
+
+    func toNorth() -> JavaScriptScreenObject? {
+        host.resolveScreenObject(operationName: "screen.toNorth", in: context) {
+            screen.neighboringScreen(in: .up, from: nil, strict: false)
+        }
+    }
+
+    func toSouth() -> JavaScriptScreenObject? {
+        host.resolveScreenObject(operationName: "screen.toSouth", in: context) {
+            screen.neighboringScreen(in: .down, from: nil, strict: false)
+        }
+    }
+
+    func toUnitRect(_ rect: [String: Double]) -> [String: Double]? {
+        guard let frame = host.rect(from: rect) else {
+            host.handleJavaScriptInvocationFailure(
+                "screen.toUnitRect expects a rect object with x, y, w, and h numbers.",
+                code: "invalid_argument",
+                operation: "screen.toUnitRect",
+                in: context
+            )
+            return nil
+        }
+
+        return host.rectDictionary(from: screen.toUnitRect(frame))
+    }
+
+    func fromUnitRect(_ rect: [String: Double]) -> [String: Double]? {
+        guard let unitRect = host.rect(from: rect) else {
+            host.handleJavaScriptInvocationFailure(
+                "screen.fromUnitRect expects a rect object with x, y, w, and h numbers.",
+                code: "invalid_argument",
+                operation: "screen.fromUnitRect",
+                in: context
+            )
+            return nil
+        }
+
+        return host.rectDictionary(from: screen.fromUnitRect(unitRect))
+    }
+}
+
 struct RuntimeHostLoadOptions: Equatable, Sendable {
     var forwardConsoleLogs: Bool
 }
@@ -28,7 +325,7 @@ final class JavaScriptRuntimeHost: JavaScriptRuntimeHosting {
     var isLoaded: Bool { context != nil }
 
     private let hotkeyRegistry: HotkeyRegistryManaging
-    private let windowMutationService: WindowMutating
+    fileprivate let windowModel: WindowModeling
     private let consoleLogger: @MainActor @Sendable (String) -> Void
 
     private var context: JSContext?
@@ -39,13 +336,13 @@ final class JavaScriptRuntimeHost: JavaScriptRuntimeHosting {
 
     init(
         hotkeyRegistry: HotkeyRegistryManaging,
-        windowMutationService: WindowMutating,
+        windowModel: WindowModeling,
         consoleLogger: @escaping @MainActor @Sendable (String) -> Void = {
             AppLogger.runtime.info("\($0, privacy: .public)")
         }
     ) {
         self.hotkeyRegistry = hotkeyRegistry
-        self.windowMutationService = windowMutationService
+        self.windowModel = windowModel
         self.consoleLogger = consoleLogger
     }
 
@@ -82,6 +379,7 @@ final class JavaScriptRuntimeHost: JavaScriptRuntimeHosting {
         installSystemAPI(in: jsContext)
         installHotkeyAPI(in: jsContext)
         installWindowAPI(in: jsContext)
+        installScreenAPI(in: jsContext)
 
         _ = jsContext.evaluateScript(scriptSource, withSourceURL: URL(fileURLWithPath: resolvedPath))
         if let error = lastReportedError {
@@ -191,42 +489,29 @@ final class JavaScriptRuntimeHost: JavaScriptRuntimeHosting {
     private func installWindowAPI(in context: JSContext) {
         guard
             let launcherNamespace = context.objectForKeyedSubscript("launcher"),
-            launcherNamespace.isUndefined == false,
-            let windowNamespace = JSValue(newObjectIn: context)
+            launcherNamespace.isUndefined == false
         else {
             return
         }
 
-        let moveBlock: @convention(block) (String) -> Void = { [weak self, weak context] direction in
-            guard let self, let context else { return }
-            self.invokeWindowMutation(operationName: "window.moveFocusedToDisplay", in: context) {
-                try self.windowMutationService.moveFocusedWindow(in: try self.parseDirection(direction))
-            }
-        }
-        let maximizeBlock: @convention(block) () -> Void = { [weak self, weak context] in
-            guard let self, let context else { return }
-            self.invokeWindowMutation(operationName: "window.maximizeFocused", in: context) {
-                try self.windowMutationService.maximizeFocusedWindow()
-            }
-        }
-        let restoreBlock: @convention(block) () -> Void = { [weak self, weak context] in
-            guard let self, let context else { return }
-            self.invokeWindowMutation(operationName: "window.restoreFocused", in: context) {
-                try self.windowMutationService.restoreFocusedWindow()
-            }
-        }
-        let toggleBlock: @convention(block) () -> Void = { [weak self, weak context] in
-            guard let self, let context else { return }
-            self.invokeWindowMutation(operationName: "window.toggleMaximizeFocused", in: context) {
-                try self.windowMutationService.toggleMaximizeFocusedWindow()
-            }
+        launcherNamespace.setObject(
+            JavaScriptWindowModule(host: self, context: context),
+            forKeyedSubscript: "window" as NSString
+        )
+    }
+
+    private func installScreenAPI(in context: JSContext) {
+        guard
+            let launcherNamespace = context.objectForKeyedSubscript("launcher"),
+            launcherNamespace.isUndefined == false
+        else {
+            return
         }
 
-        windowNamespace.setObject(moveBlock, forKeyedSubscript: "moveFocusedToDisplay" as NSString)
-        windowNamespace.setObject(maximizeBlock, forKeyedSubscript: "maximizeFocused" as NSString)
-        windowNamespace.setObject(restoreBlock, forKeyedSubscript: "restoreFocused" as NSString)
-        windowNamespace.setObject(toggleBlock, forKeyedSubscript: "toggleMaximizeFocused" as NSString)
-        launcherNamespace.setObject(windowNamespace, forKeyedSubscript: "window" as NSString)
+        launcherNamespace.setObject(
+            JavaScriptScreenModule(host: self, context: context),
+            forKeyedSubscript: "screen" as NSString
+        )
     }
 
     private func registerHotkey(descriptor: String, callback: JSValue, context: JSContext) -> Bool {
@@ -284,7 +569,7 @@ final class JavaScriptRuntimeHost: JavaScriptRuntimeHosting {
         callback.call(withArguments: [])
     }
 
-    private func invokeWindowMutation(
+    fileprivate func invokeWindowMutation(
         operationName: String,
         in context: JSContext,
         operation: () throws -> Void
@@ -306,6 +591,79 @@ final class JavaScriptRuntimeHost: JavaScriptRuntimeHosting {
                 in: context
             )
         }
+    }
+
+    fileprivate func resolveWindowObject(
+        operationName: String,
+        in context: JSContext,
+        operation: () throws -> (any WindowScripting)?
+    ) -> JavaScriptWindowObject? {
+        do {
+            guard let window = try operation() else {
+                return nil
+            }
+            return JavaScriptWindowObject(window: window, host: self, context: context)
+        } catch {
+            handleWindowModelError(error, operationName: operationName, in: context)
+            return nil
+        }
+    }
+
+    fileprivate func resolveScreenObject(
+        operationName: String,
+        in context: JSContext,
+        operation: () throws -> (any ScreenScripting)?
+    ) -> JavaScriptScreenObject? {
+        do {
+            guard let screen = try operation() else {
+                return nil
+            }
+            return JavaScriptScreenObject(screen: screen, host: self, context: context)
+        } catch {
+            handleWindowModelError(error, operationName: operationName, in: context)
+            return nil
+        }
+    }
+
+    fileprivate func handleWindowModelError(_ error: Error, operationName: String, in context: JSContext) {
+        if let error = error as? RuntimeLoadError {
+            handleJavaScriptInvocationFailure(
+                error.message,
+                code: "invalid_argument",
+                operation: operationName,
+                in: context
+            )
+            return
+        }
+
+        handleJavaScriptInvocationFailure(
+            formatWindowMutationError(error),
+            code: errorCode(for: error),
+            operation: operationName,
+            in: context
+        )
+    }
+
+    fileprivate func rectDictionary(from rect: CGRect) -> [String: Double] {
+        [
+            "x": rect.minX,
+            "y": rect.minY,
+            "w": rect.width,
+            "h": rect.height
+        ]
+    }
+
+    fileprivate func rect(from dictionary: [String: Double]) -> CGRect? {
+        guard
+            let x = dictionary["x"],
+            let y = dictionary["y"],
+            let width = dictionary["w"],
+            let height = dictionary["h"]
+        else {
+            return nil
+        }
+
+        return CGRect(x: x, y: y, width: width, height: height)
     }
 
     private func parseHotkey(_ descriptor: String) throws -> GlobalHotkey {
@@ -401,7 +759,7 @@ final class JavaScriptRuntimeHost: JavaScriptRuntimeHosting {
         }
     }
 
-    private func formatWindowMutationError(_ error: Error) -> String {
+    fileprivate func formatWindowMutationError(_ error: Error) -> String {
         guard let mutationError = error as? AXWindowMutationError else {
             return error.localizedDescription
         }
@@ -440,7 +798,7 @@ final class JavaScriptRuntimeHost: JavaScriptRuntimeHosting {
         context.exception = JSValue(newErrorFromMessage: message, in: context)
     }
 
-    private func handleJavaScriptInvocationFailure(
+    fileprivate func handleJavaScriptInvocationFailure(
         _ message: String,
         code: String,
         operation: String,
@@ -528,7 +886,7 @@ final class JavaScriptRuntimeHost: JavaScriptRuntimeHosting {
         onLogMessage?(line)
     }
 
-    private func errorCode(for error: Error) -> String {
+    fileprivate func errorCode(for error: Error) -> String {
         guard let mutationError = error as? AXWindowMutationError else {
             return "runtime_error"
         }

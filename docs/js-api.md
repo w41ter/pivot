@@ -14,12 +14,13 @@ launcher
 
 - `launcher.hotkey`
 - `launcher.window`
+- `launcher.screen`
 - `launcher.runtime`
 - `launcher.system`
 
 ## 2. 设计原则
 
-- JS API 只暴露聚焦窗口相关操作，不暴露任意窗口句柄。
+- JS API 采用 Hammerspoon 风格对象模型，暴露 `window` 和 `screen` 对象。
 - 参数错误和运行时失败都通过 JavaScript `throw` 返回给调用方。
 - JS 可以用 `try/catch` 静默处理错误，也可以用 `launcher.runtime.onError(...)` 做统一通知。
 - 不支持的窗口操作必须直接报错，不应修改窗口位置、大小，也不应留下额外状态。
@@ -33,7 +34,10 @@ launcher
 
 ```javascript
 launcher.hotkey.register("option+shift+left", function () {
-  launcher.window.moveFocusedToDisplay("left");
+  const win = launcher.window.focusedWindow();
+  if (win) {
+    win.moveOneScreenWest();
+  }
 });
 ```
 
@@ -55,36 +59,90 @@ launcher.hotkey.register("option+shift+left", function () {
 
 ## 4. `launcher.window`
 
-### `launcher.window.moveFocusedToDisplay(direction)`
+### `launcher.window.focusedWindow()`
 
-将当前聚焦窗口移动到相邻显示器。
+返回当前聚焦窗口对象；如果当前没有可操作的聚焦窗口，返回 `null` 或抛错。
 
-支持的 `direction`：
+### `launcher.window.frontmostWindow()`
 
-- `"left"`
-- `"right"`
-- `"up"`
-- `"down"`
+返回当前最前面的窗口对象。当前实现与 `focusedWindow()` 等价。
 
-### `launcher.window.maximizeFocused()`
+### `window.id()`
 
-将当前聚焦窗口调整到当前显示器的可见区域。
+返回窗口标识符。
 
-### `launcher.window.restoreFocused()`
+### `window.frame()`
+
+返回窗口绝对坐标：`{ x, y, w, h }`。
+
+### `window.screen()`
+
+返回当前窗口所在的 `screen` 对象。
+
+### `window.maximize()`
+
+将窗口调整到当前显示器的可见区域。
+
+### `window.restore()`
 
 恢复最近一次由 runtime 记录的窗口尺寸和位置。
 
-### `launcher.window.toggleMaximizeFocused()`
+### `window.toggleMaximize()`
 
 在最大化和恢复之间切换。
 
+### `window.setFrame(rect)`
+
+直接设置窗口绝对坐标。
+
+### `window.setFrameInScreenBounds(rect)`
+
+设置窗口坐标，并确保结果被限制在目标屏幕可见区域内。
+
+### `window.moveToScreen(screen)`
+
+将窗口移动到指定显示器，保持相对位置和大小。
+
+### `window.moveOneScreenWest()` / `window.moveOneScreenEast()` / `window.moveOneScreenNorth()` / `window.moveOneScreenSouth()`
+
+将窗口移动到相邻显示器。
+
+### `window.moveToUnit(unitRect)`
+
+按照当前屏幕可见区域上的单位矩形移动并缩放窗口。`unitRect` 格式也是 `{ x, y, w, h }`，范围通常在 `0...1`。
+
+## 5. `launcher.screen`
+
+### `launcher.screen.mainScreen()`
+
+返回主屏幕对象。
+
+### `launcher.screen.allScreens()`
+
+返回所有屏幕对象数组。
+
+### `screen.id()` / `screen.name()`
+
+返回屏幕标识和名称。
+
+### `screen.frame()` / `screen.fullFrame()`
+
+分别返回可见区域和完整区域的绝对坐标。
+
+### `screen.toWest()` / `screen.toEast()` / `screen.toNorth()` / `screen.toSouth()`
+
+返回相邻屏幕对象，不存在时返回 `null`。
+
+### `screen.toUnitRect(rect)` / `screen.fromUnitRect(unitRect)`
+
+在绝对坐标和单位矩形之间转换。
+
 行为约束：
 
-- 所有接口都只作用于当前聚焦窗口。
 - 如果当前没有聚焦窗口、无辅助功能权限、目标显示器不存在，或应用不支持 move/resize，都必须报错。
 - 遇到 `unsupported operation` 时，runtime 只返回错误，不应改变窗口位置、大小，也不应污染 restore 状态。
 
-## 5. `launcher.runtime`
+## 6. `launcher.runtime`
 
 ### `launcher.runtime.onError(handler)`
 
@@ -106,7 +164,7 @@ launcher.runtime.onError(function (error) {
 
 - `message`: 面向用户的错误说明。
 - `code`: 稳定的错误码。
-- `operation`: 失败的 API 名称，例如 `window.maximizeFocused`。
+- `operation`: 失败的 API 名称，例如 `window.maximize`。
 
 当前常见错误码：
 
@@ -121,7 +179,7 @@ launcher.runtime.onError(function (error) {
 - `no_stored_restore_frame`
 - `runtime_error`
 
-## 6. `launcher.system`
+## 7. `launcher.system`
 
 ### `launcher.system.playAlertSound()`
 
@@ -140,13 +198,16 @@ launcher.runtime.onError(function (error) {
 - 对 runtime API 失败做可听通知。
 - 与 `try/catch` 结合时，可以做到“统一提示 + 局部静默”。
 
-## 7. 错误处理建议
+## 8. 错误处理建议
 
 ### 7.1 局部静默
 
 ```javascript
 try {
-  launcher.window.maximizeFocused();
+  const win = launcher.window.focusedWindow();
+  if (win) {
+    win.maximize();
+  }
 } catch (error) {
   // 静默处理
 }
@@ -170,19 +231,22 @@ launcher.runtime.onError(function (error) {
 });
 
 try {
-  launcher.window.toggleMaximizeFocused();
+  const win = launcher.window.focusedWindow();
+  if (win) {
+    win.toggleMaximize();
+  }
 } catch (error) {
   // 调用方决定是否继续忽略
 }
 ```
 
-## 8. 日志规则
+## 9. 日志规则
 
 - `console.log(...)` 会进入 Runtime 窗口中的最近日志文本框。
 - runtime API 错误会以 `[error] ...` 形式写入最近日志。
 - 未捕获的 fatal error 会以 `[fatal] ...` 形式写入最近日志，并让 runtime 进入失败状态。
 
-## 9. 示例
+## 10. 示例
 
 - JS 示例：`examples/runtime-example.js`
 - JSON 快捷键样例：`examples/runtime-move-window-hotkeys.json`

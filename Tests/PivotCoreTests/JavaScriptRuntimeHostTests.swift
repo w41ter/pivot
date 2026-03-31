@@ -11,7 +11,7 @@ final class JavaScriptRuntimeHostTests: XCTestCase {
         var logs: [String] = []
         let host = JavaScriptRuntimeHost(
             hotkeyRegistry: registry,
-            windowMutationService: windowMutationService,
+            windowModel: windowMutationService,
             consoleLogger: { logs.append($0) }
         )
         let scriptURL = try makeScript(
@@ -36,7 +36,7 @@ final class JavaScriptRuntimeHostTests: XCTestCase {
         registry.start()
         let host = JavaScriptRuntimeHost(
             hotkeyRegistry: registry,
-            windowMutationService: TestWindowMutationService()
+            windowModel: TestWindowMutationService()
         )
         let scriptURL = try makeScript(
             """
@@ -65,7 +65,7 @@ final class JavaScriptRuntimeHostTests: XCTestCase {
         var logs: [String] = []
         let host = JavaScriptRuntimeHost(
             hotkeyRegistry: registry,
-            windowMutationService: TestWindowMutationService(),
+            windowModel: TestWindowMutationService(),
             consoleLogger: { logs.append($0) }
         )
         let scriptURL = try makeScript(
@@ -96,7 +96,7 @@ final class JavaScriptRuntimeHostTests: XCTestCase {
         registry.start()
         let host = JavaScriptRuntimeHost(
             hotkeyRegistry: registry,
-            windowMutationService: TestWindowMutationService()
+            windowModel: TestWindowMutationService()
         )
         let scriptURL = try makeScript(
             """
@@ -131,7 +131,7 @@ final class JavaScriptRuntimeHostTests: XCTestCase {
         var logs: [String] = []
         let host = JavaScriptRuntimeHost(
             hotkeyRegistry: registry,
-            windowMutationService: TestWindowMutationService(),
+            windowModel: TestWindowMutationService(),
             consoleLogger: { logs.append($0) }
         )
         let firstScript = try makeScript(
@@ -172,7 +172,7 @@ final class JavaScriptRuntimeHostTests: XCTestCase {
         let launcherToken = registry.register(.overlayToggle, namespace: .launcher) {}
         let host = JavaScriptRuntimeHost(
             hotkeyRegistry: registry,
-            windowMutationService: TestWindowMutationService()
+            windowModel: TestWindowMutationService()
         )
         let firstScript = try makeScript(
             """
@@ -203,20 +203,27 @@ final class JavaScriptRuntimeHostTests: XCTestCase {
     }
 
     @MainActor
-    func testHostExposesWindowMutationAPI() throws {
+    func testHostExposesHammerspoonStyleWindowAndScreenObjects() throws {
         let registry = HotkeyRegistry(registrar: TestHotkeyRegistrar())
         registry.start()
         let windowMutationService = TestWindowMutationService()
         let host = JavaScriptRuntimeHost(
             hotkeyRegistry: registry,
-            windowMutationService: windowMutationService
+            windowModel: windowMutationService
         )
         let scriptURL = try makeScript(
             """
-            this.launcher.window.moveFocusedToDisplay("left");
-            this.launcher.window.maximizeFocused();
-            this.launcher.window.restoreFocused();
-            this.launcher.window.toggleMaximizeFocused();
+            const win = this.launcher.window.focusedWindow();
+            const mainScreen = this.launcher.screen.mainScreen();
+
+            win.moveOneScreenWest();
+            win.maximize();
+            win.restore();
+            win.toggleMaximize();
+            win.moveToScreen(mainScreen);
+            win.setFrame({ x: 10, y: 20, w: 30, h: 40 });
+            win.setFrameInScreenBounds({ x: 15, y: 25, w: 35, h: 45 });
+            win.moveToUnit({ x: 0, y: 0, w: 1, h: 1 });
             """
         )
 
@@ -227,7 +234,18 @@ final class JavaScriptRuntimeHostTests: XCTestCase {
 
         XCTAssertEqual(
             windowMutationService.operations,
-            [.move(.left), .maximize, .restore, .toggleMaximize]
+            [
+                .focusedWindowObject,
+                .mainScreenObject,
+                .move(.left),
+                .maximize,
+                .restore,
+                .toggleMaximize,
+                .moveToScreen("screen"),
+                .setFrame(CGRect(x: 10, y: 20, width: 30, height: 40)),
+                .setFrameInScreenBounds(CGRect(x: 15, y: 25, width: 35, height: 45)),
+                .moveToUnit(CGRect(x: 0, y: 0, width: 1, height: 1))
+            ]
         )
     }
 
@@ -239,13 +257,13 @@ final class JavaScriptRuntimeHostTests: XCTestCase {
         windowMutationService.error = AXWindowMutationError.accessibilityPermissionDenied
         let host = JavaScriptRuntimeHost(
             hotkeyRegistry: registry,
-            windowMutationService: windowMutationService
+            windowModel: windowMutationService
         )
         var reportedErrors: [RuntimeLoadError] = []
         host.onRuntimeError = { reportedErrors.append($0) }
         let scriptURL = try makeScript(
             """
-            this.launcher.window.maximizeFocused();
+            this.launcher.window.focusedWindow().maximize();
             """
         )
 
@@ -278,7 +296,7 @@ final class JavaScriptRuntimeHostTests: XCTestCase {
         var logs: [String] = []
         let host = JavaScriptRuntimeHost(
             hotkeyRegistry: registry,
-            windowMutationService: windowMutationService,
+            windowModel: windowMutationService,
             consoleLogger: { logs.append($0) }
         )
         let scriptURL = try makeScript(
@@ -288,7 +306,7 @@ final class JavaScriptRuntimeHostTests: XCTestCase {
             });
 
             try {
-                launcher.window.maximizeFocused();
+                launcher.window.focusedWindow().maximize();
             } catch (error) {
                 console.log("handled");
             }
@@ -304,8 +322,8 @@ final class JavaScriptRuntimeHostTests: XCTestCase {
         XCTAssertEqual(
             logs,
             [
-                "[error] window.maximizeFocused: The focused window cannot be resized.",
-                "unsupported_operation:window.maximizeFocused:The focused window cannot be resized.",
+                "[error] window.focusedWindow: The focused window cannot be resized.",
+                "unsupported_operation:window.focusedWindow:The focused window cannot be resized.",
                 "handled"
             ]
         )
@@ -318,7 +336,7 @@ final class JavaScriptRuntimeHostTests: XCTestCase {
         var logs: [String] = []
         let host = JavaScriptRuntimeHost(
             hotkeyRegistry: registry,
-            windowMutationService: TestWindowMutationService(),
+            windowModel: TestWindowMutationService(),
             consoleLogger: { logs.append($0) }
         )
         let scriptURL = try makeScript(

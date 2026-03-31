@@ -1,25 +1,25 @@
 {
-  "name": "move-focused-window-by-direction",
-  "description": "Option+Shift+Arrow moves the focused window to the neighboring display in that direction.",
+  "name": "move-window-object-by-direction",
+  "description": "Option+Shift+Arrow gets the focused window object and moves it to the neighboring display in that direction.",
   "bindings": [
     {
       "hotkey": "option+shift+up",
-      "operation": "window.moveFocusedToDisplay",
+      "operation": "window.focusedWindow().moveOneScreenNorth",
       "direction": "up"
     },
     {
       "hotkey": "option+shift+down",
-      "operation": "window.moveFocusedToDisplay",
+      "operation": "window.focusedWindow().moveOneScreenSouth",
       "direction": "down"
     },
     {
       "hotkey": "option+shift+left",
-      "operation": "window.moveFocusedToDisplay",
+      "operation": "window.focusedWindow().moveOneScreenWest",
       "direction": "left"
     },
     {
       "hotkey": "option+shift+right",
-      "operation": "window.moveFocusedToDisplay",
+      "operation": "window.focusedWindow().moveOneScreenEast",
       "direction": "right"
     }
   ]

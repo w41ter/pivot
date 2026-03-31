@@ -23,7 +23,7 @@ struct PivotApp: App {
         let settingsCoordinator = SettingsCoordinator(settingsStore: settingsStore)
         let runtimeHost = JavaScriptRuntimeHost(
             hotkeyRegistry: hotkeyRegistry,
-            windowMutationService: windowMutationService
+            windowModel: windowMutationService
         )
         let runtimeCoordinator = RuntimeCoordinator(
             settings: settingsCoordinator.settings.runtime,

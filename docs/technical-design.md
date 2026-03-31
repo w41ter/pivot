@@ -658,21 +658,42 @@ The launcher hotkey should become a client of the registry, not a special implem
 
 Window activation and window mutation should remain separate concerns.
 
-Add a focused-window mutation service responsible for:
+The runtime host now uses a Hammerspoon-style object model:
 
-- finding the currently focused window
-- reading and writing AX position and size
-- persisting temporary restore frames for maximize and restore
-- translating directional display movement into target geometry
+- `launcher.window` returns window objects
+- `launcher.screen` returns screen objects
+- geometry conversion lives on screen objects
+- focused-window convenience methods may still exist in Swift as thin wrappers, but they are not the primary runtime surface
 
 Suggested shape:
 
 ```swift
-protocol WindowMutating: AnyObject {
-    func moveFocusedWindow(in direction: DisplayDirection) throws
-    func maximizeFocusedWindow() throws
-    func restoreFocusedWindow() throws
-    func toggleMaximizeFocusedWindow() throws
+protocol WindowModeling: AnyObject {
+  func focusedWindowObject() throws -> (any WindowScripting)?
+  func frontmostWindowObject() throws -> (any WindowScripting)?
+  func screenObjects() -> [any ScreenScripting]
+  func mainScreenObject() -> (any ScreenScripting)?
+}
+
+protocol WindowScripting: AnyObject {
+  func frame() throws -> CGRect
+  func screen() throws -> any ScreenScripting
+  func setFrame(_ frame: CGRect) throws
+  func setFrameInScreenBounds(_ frame: CGRect) throws
+  func maximize() throws
+  func restore() throws
+  func toggleMaximize() throws
+  func moveToScreen(_ screen: any ScreenScripting, noResize: Bool, ensureInScreenBounds: Bool) throws
+  func moveOneScreen(in direction: DisplayDirection, noResize: Bool, ensureInScreenBounds: Bool) throws
+  func moveToUnit(_ unitRect: CGRect, on screen: (any ScreenScripting)?) throws
+}
+
+protocol ScreenScripting: AnyObject {
+  func frame() -> CGRect
+  func fullFrame() -> CGRect
+  func toUnitRect(_ rect: CGRect) -> CGRect
+  func fromUnitRect(_ unitRect: CGRect) -> CGRect
+  func neighboringScreen(in direction: DisplayDirection, from frame: CGRect?, strict: Bool) -> (any ScreenScripting)?
 }
 ```
 
@@ -706,27 +727,37 @@ This approach trades perfect app-specific semantics for predictability across a 
 
 ### 12.6 Runtime API Surface
 
-The initial JavaScript API should remain small.
+The runtime API now exposes object handles directly.
 
 Suggested surface:
 
 ```javascript
 launcher.hotkey.register("alt+shift+left", () => {
-  launcher.window.moveFocusedToDisplay("left");
+  const win = launcher.window.focusedWindow();
+  if (win) {
+    win.moveOneScreenWest();
+  }
 });
 
 launcher.hotkey.register("alt+shift+f", () => {
-  launcher.window.toggleMaximizeFocused();
+  const win = launcher.window.focusedWindow();
+  if (win) {
+    win.toggleMaximize();
+  }
 });
 ```
 
-The host API should prefer focused-window operations in the first release.
+The runtime surface should stay focused on:
 
-Do not begin with:
+- window and screen objects
+- synchronous geometry and mutation helpers
+- controlled error propagation into runtime logs and handlers
 
-- arbitrary window object handles passed into JavaScript
-- open-ended search APIs inside the script runtime
-- unrestricted async execution models
+Avoid introducing:
+
+- unrestricted search/filter APIs inside the script runtime
+- long-running async execution models
+- direct exposure of raw Accessibility primitives
 
 ## 13. Persistence Design
 
