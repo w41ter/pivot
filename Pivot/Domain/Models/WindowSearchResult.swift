@@ -18,6 +18,7 @@ enum MatchReason: Hashable, Equatable {
     case recentlyActivated
     case preferredForQuery
     case minimizedPenalty
+    case activeAppPenalty
 }
 
 struct WindowSearchResult: Identifiable, Equatable, Hashable {
@@ -79,6 +80,8 @@ private extension MatchReason {
             return "query preference"
         case .minimizedPenalty:
             return "minimized penalty"
+        case .activeAppPenalty:
+            return "active app penalty"
         }
     }
 }

@@ -9,7 +9,7 @@ final class LauncherViewModelTests: XCTestCase {
             permissionStatusProvider: { .denied }
         )
 
-        viewModel.present(windows: [makeWindow(id: "1", appName: "Xcode", title: "Project")], inputText: "", permissionState: .denied)
+        viewModel.present(windows: [makeWindow(id: "1", appName: "Xcode", title: "Project")], apps: nil, inputText: "", permissionState: .denied)
 
         XCTAssertEqual(viewModel.state.mode, .unavailable)
         XCTAssertTrue(viewModel.state.items.isEmpty)
@@ -67,7 +67,7 @@ final class LauncherViewModelTests: XCTestCase {
         viewModel.onInputChanged("/")
 
         XCTAssertEqual(viewModel.state.mode, .commandSuggestions)
-        XCTAssertEqual(viewModel.state.items.count, 3)
+        XCTAssertEqual(viewModel.state.items.count, 4)
         XCTAssertEqual(viewModel.state.selectedIndex, 0)
 
         guard case let .command(command) = viewModel.state.items[0] else {
@@ -111,6 +111,21 @@ final class LauncherViewModelTests: XCTestCase {
 
         XCTAssertEqual(viewModel.state.inputText, "/win ")
         XCTAssertEqual(viewModel.state.mode, .windowResults)
+    }
+
+    @MainActor
+    func testTabCompletesAppCommand() {
+        let viewModel = LauncherViewModel(
+            initialPermissionState: .authorized,
+            permissionStatusProvider: { .authorized }
+        )
+
+        presentLauncher(viewModel)
+        viewModel.onInputChanged("/a")
+        viewModel.handleTab()
+
+        XCTAssertEqual(viewModel.state.inputText, "/app ")
+        XCTAssertEqual(viewModel.state.mode, .appResults)
     }
 
     @MainActor
@@ -185,6 +200,7 @@ final class LauncherViewModelTests: XCTestCase {
         presentLauncher(viewModel)
         viewModel.onInputChanged("/")
         viewModel.moveSelectionDown()
+        viewModel.moveSelectionDown()
 
         guard case let .command(command) = viewModel.state.items[viewModel.state.selectedIndex ?? 0] else {
             return XCTFail("Expected command suggestion item")
@@ -222,6 +238,34 @@ final class LauncherViewModelTests: XCTestCase {
         XCTAssertEqual(openRuntimeCount, 1)
         XCTAssertFalse(viewModel.isVisible)
         XCTAssertEqual(viewModel.state.inputText, "")
+    }
+
+    @MainActor
+    func testAppSearchCanActivateChineseMatchedAppWithPinyinInput() async {
+        let apps = [
+            makeApp(appName: "飞书", bundleID: "com.feishu.app"),
+            makeApp(appName: "Finder", bundleID: "com.apple.finder")
+        ]
+        var activatedAppIDs: [String] = []
+        let viewModel = LauncherViewModel(
+            apps: apps,
+            initialPermissionState: .authorized,
+            permissionStatusProvider: { .authorized },
+            appActivator: { app in
+                activatedAppIDs.append(app.id.rawValue)
+            }
+        )
+
+        presentLauncher(viewModel, apps: apps)
+        viewModel.onInputChanged("/app feishu")
+
+        XCTAssertEqual(viewModel.state.mode, .appResults)
+        XCTAssertEqual(viewModel.state.items.count, 1)
+
+        await viewModel.confirmSelection()
+
+        XCTAssertEqual(activatedAppIDs, ["com.feishu.app"])
+        XCTAssertFalse(viewModel.isVisible)
     }
 
     @MainActor
@@ -348,7 +392,7 @@ final class LauncherViewModelTests: XCTestCase {
             permissionStatusProvider: { .authorized }
         )
 
-        viewModel.present(windows: [makeWindow(id: "1", appName: "Xcode", title: "Project")], inputText: "x", permissionState: .authorized)
+        viewModel.present(windows: [makeWindow(id: "1", appName: "Xcode", title: "Project")], apps: nil, inputText: "x", permissionState: .authorized)
         viewModel.dismiss()
 
         XCTAssertFalse(viewModel.isVisible)
@@ -387,7 +431,7 @@ final class LauncherViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.state.mode, .windowResults)
         XCTAssertTrue(viewModel.state.items.isEmpty)
         XCTAssertEqual(viewModel.state.message?.kind, .info)
-        XCTAssertEqual(viewModel.state.message?.text, "Type /win to search windows.")
+        XCTAssertEqual(viewModel.state.message?.text, "Type /win to search windows or /app to search apps.")
     }
 
     @MainActor
@@ -396,7 +440,7 @@ final class LauncherViewModelTests: XCTestCase {
         let viewModel = LauncherViewModel(
             initialPermissionState: .authorized,
             permissionStatusProvider: { .authorized },
-            requestWindowsRefresh: { refreshRequestCount += 1 }
+            requestSearchRefresh: { _ in refreshRequestCount += 1 }
         )
 
         presentLauncher(viewModel, windows: nil)
@@ -420,7 +464,7 @@ final class LauncherViewModelTests: XCTestCase {
         let viewModel = LauncherViewModel(
             initialPermissionState: .authorized,
             permissionStatusProvider: { .authorized },
-            requestWindowsRefresh: { refreshRequestCount += 1 }
+            requestSearchRefresh: { _ in refreshRequestCount += 1 }
         )
 
         presentLauncher(viewModel, windows: nil)
@@ -441,8 +485,9 @@ final class LauncherViewModelTests: XCTestCase {
     private func presentLauncher(
         _ viewModel: LauncherViewModel,
         windows: [WindowRecord]? = nil,
+        apps: [AppRecord]? = nil,
         inputText: String = ""
     ) {
-        viewModel.present(windows: windows, inputText: inputText, permissionState: .authorized)
+        viewModel.present(windows: windows, apps: apps, inputText: inputText, permissionState: .authorized)
     }
 }

@@ -1,4 +1,5 @@
 import CoreGraphics
+import AppKit
 import Foundation
 @testable import PivotCore
 
@@ -435,5 +436,21 @@ func makeWindow(
             frame: CGRect(x: 0, y: 0, width: 1440, height: 900)
         ),
         workingDir: workingDirectory
+    )
+}
+
+func makeApp(
+    pid: pid_t = 42,
+    appName: String,
+    bundleID: String? = nil,
+    activationPolicy: NSApplication.ActivationPolicy = .regular,
+    isActive: Bool = false
+) -> AppRecord {
+    AppRecord(
+        pid: pid,
+        appName: appName,
+        bundleID: bundleID,
+        activationPolicy: activationPolicy,
+        isActive: isActive
     )
 }

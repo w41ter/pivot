@@ -31,8 +31,10 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
     private let hotkeyService: GlobalHotkeyListening
     private let screenService: ScreenProviding
     private let windowDiscoveryService: WindowDiscovering
+    private let appDiscoveryService: AppDiscovering
     private let metadataResolver: WindowMetadataResolving
     private let windowActivationService: WindowActivating
+    private let appActivationService: AppActivating
     private let settingsOpener: @MainActor () -> Void
     private let runtimeOpener: @MainActor () -> Void
     private let historyStore: InMemoryUsageHistoryStore
@@ -47,8 +49,10 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
         hotkeyService: GlobalHotkeyListening,
         screenService: ScreenProviding,
         windowDiscoveryService: WindowDiscovering,
+        appDiscoveryService: AppDiscovering,
         metadataResolver: WindowMetadataResolving,
         windowActivationService: WindowActivating,
+        appActivationService: AppActivating,
         settingsOpener: @escaping @MainActor () -> Void,
         runtimeOpener: @escaping @MainActor () -> Void
     ) {
@@ -57,8 +61,10 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
         self.hotkeyService = hotkeyService
         self.screenService = screenService
         self.windowDiscoveryService = windowDiscoveryService
+        self.appDiscoveryService = appDiscoveryService
         self.metadataResolver = metadataResolver
         self.windowActivationService = windowActivationService
+        self.appActivationService = appActivationService
         self.settingsOpener = settingsOpener
         self.runtimeOpener = runtimeOpener
         self.sharedAppStatus = SharedAppStatus(
@@ -68,7 +74,7 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
 
         let historyStore = InMemoryUsageHistoryStore()
         self.historyStore = historyStore
-        var requestWindowsRefresh: (() -> Void)?
+        var requestSearchRefresh: ((String) -> Void)?
 
         self.launcherViewModel = LauncherViewModel(
             initialPermissionState: permissionService.accessibilityStatus(),
@@ -79,19 +85,20 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
             settingsOpener: { settingsOpener() },
             runtimeOpener: { runtimeOpener() },
             windowActivator: { try windowActivationService.activate(window: $0) },
+            appActivator: { try appActivationService.activate(app: $0) },
             activationRecorder: { windowID, queryFingerprint, date in
                 historyStore.recordActivation(windowID: windowID, queryFingerprint: queryFingerprint, at: date)
             },
             onDismissRequested: {
                 // overlayPresenter.hide()
             },
-            requestWindowsRefresh: {
-                requestWindowsRefresh?()
+            requestSearchRefresh: { inputText in
+                requestSearchRefresh?(inputText)
             }
         )
 
-        requestWindowsRefresh = { [weak self] in
-            self?.refreshLauncherWindowsIfNeeded()
+        requestSearchRefresh = { [weak self] inputText in
+            self?.refreshLauncherResultsIfNeeded(for: inputText)
         }
 
         launcherViewModel.$state
@@ -174,12 +181,14 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
         if accessibilityStatus == .authorized {
             launcherViewModel.present(
                 windows: nil,
+                apps: nil,
                 inputText: launcherState.inputText,
                 permissionState: accessibilityStatus
             )
         } else {
             launcherViewModel.present(
                 windows: nil,
+                apps: nil,
                 inputText: launcherState.inputText,
                 permissionState: accessibilityStatus
             )
@@ -205,12 +214,14 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
         if accessibilityStatus == .authorized {
             launcherViewModel.present(
                 windows: discoveredWindowRecords(),
+                apps: discoveredAppRecords(),
                 inputText: isLauncherVisible ? launcherState.inputText : "",
                 permissionState: accessibilityStatus
             )
         } else {
             launcherViewModel.present(
                 windows: nil,
+                apps: nil,
                 inputText: isLauncherVisible ? launcherState.inputText : "",
                 permissionState: accessibilityStatus
             )
@@ -234,7 +245,7 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
     private func showOverlay() {
         refreshAccessibilityStatus()
 
-        launcherViewModel.present(windows: nil, inputText: "", permissionState: accessibilityStatus)
+        launcherViewModel.present(windows: nil, apps: nil, inputText: "", permissionState: accessibilityStatus)
 
         if isLauncherVisible {
             NSApp.activate(ignoringOtherApps: true)
@@ -265,11 +276,25 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
 
             launcherViewModel.present(
                 windows: nil,
+                apps: nil,
                 inputText: isLauncherVisible ? launcherState.inputText : "",
                 permissionState: .authorized
             )
             return []
         }
+    }
+
+    private func discoveredAppRecords() -> [AppRecord] {
+        appDiscoveryService.snapshotApps()
+    }
+
+    private func refreshLauncherResultsIfNeeded(for inputText: String) {
+        if inputText.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix(QueryCommand.app.rawValue) {
+            refreshLauncherAppsIfNeeded()
+            return
+        }
+
+        refreshLauncherWindowsIfNeeded()
     }
 
     private func refreshLauncherWindowsIfNeeded() {
@@ -317,5 +342,10 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
                 }
             }
         }
+    }
+
+    private func refreshLauncherAppsIfNeeded() {
+        let records = discoveredAppRecords()
+        launcherViewModel.updateApps(records)
     }
 }

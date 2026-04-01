@@ -19,6 +19,15 @@ final class QueryParserTests: XCTestCase {
         XCTAssertTrue(query.isValid)
     }
 
+    func testAppCommandParsesAsAppSearchQuery() {
+        let query = QueryParser().parse("/app feishu")
+
+        XCTAssertEqual(query.command, .app)
+        XCTAssertEqual(query.terms, ["feishu"])
+        XCTAssertTrue(query.isValid)
+        XCTAssertTrue(query.isAppQuery)
+    }
+
     func testUnsupportedCommandIsInvalid() {
         let query = QueryParser().parse("/tab safari")
 

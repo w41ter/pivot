@@ -7,23 +7,32 @@ protocol UsageHistoryStoring: AnyObject {
 
 protocol SearchUsing {
     func search(query: WindowQuery, in windows: [WindowRecord]) -> [WindowSearchResult]
+    func searchApps(query: WindowQuery, in apps: [AppRecord]) -> [AppSearchResult]
 }
 
 final class SearchUseCase: SearchUsing {
     private let searchEngine: any WindowSearching
+    private let appSearchEngine: any AppSearching
     private let historyStore: any UsageHistoryStoring
 
     init(
         searchEngine: any WindowSearching = SearchEngine(),
+        appSearchEngine: any AppSearching = AppSearchEngine(),
         historyStore: any UsageHistoryStoring = InMemoryUsageHistoryStore()
     ) {
         self.searchEngine = searchEngine
+        self.appSearchEngine = appSearchEngine
         self.historyStore = historyStore
     }
 
     func search(query: WindowQuery, in windows: [WindowRecord]) -> [WindowSearchResult] {
         let history = historyStore.load()
         return searchEngine.evaluate(query: query, windows: windows, history: history)
+    }
+
+    func searchApps(query: WindowQuery, in apps: [AppRecord]) -> [AppSearchResult] {
+        let history = historyStore.load()
+        return appSearchEngine.evaluate(query: query, apps: apps, history: history)
     }
 
     static func queryFingerprint(for query: WindowQuery) -> String {

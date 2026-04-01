@@ -49,11 +49,13 @@ enum LauncherMode: Equatable {
     case unavailable
     case commandSuggestions
     case windowResults
+    case appResults
 }
 
 enum LauncherListItem: Equatable, Identifiable {
     case command(CommandSuggestion)
     case window(WindowSearchResult)
+    case app(AppSearchResult)
 
     var id: String {
         switch self {
@@ -61,6 +63,8 @@ enum LauncherListItem: Equatable, Identifiable {
             return "command:\(command.id)"
         case let .window(result):
             return "window:\(result.id.rawValue)"
+        case let .app(result):
+            return "app:\(result.id.rawValue)"
         }
     }
 }

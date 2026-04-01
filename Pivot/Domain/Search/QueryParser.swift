@@ -36,7 +36,10 @@ struct QueryParser: QueryParsing {
             )
         case QueryCommand.win.rawValue:
             let commandInput = String(trimmed.dropFirst(commandToken.count))
-            return Self.parseWinQuery(commandInput: commandInput, raw: raw)
+            return Self.parseSearchQuery(command: .win, commandInput: commandInput, raw: raw)
+        case QueryCommand.app.rawValue:
+            let commandInput = String(trimmed.dropFirst(commandToken.count))
+            return Self.parseSearchQuery(command: .app, commandInput: commandInput, raw: raw)
         default:
             return Self.makeQuery(
                 command: .unknown(commandToken.lowercased()),
@@ -47,6 +50,10 @@ struct QueryParser: QueryParsing {
     }
 
     private static func parseWinQuery(commandInput: String, raw: String) -> WindowQuery {
+        parseSearchQuery(command: .win, commandInput: commandInput, raw: raw)
+    }
+
+    private static func parseSearchQuery(command: QueryCommand, commandInput: String, raw: String) -> WindowQuery {
         let tokens = commandInput
             .split(whereSeparator: \.isWhitespace)
             .map(String.init)
@@ -84,7 +91,7 @@ struct QueryParser: QueryParsing {
         }
 
         return makeQuery(
-            command: .win,
+            command: command,
             terms: terms,
             app: app,
             title: title,

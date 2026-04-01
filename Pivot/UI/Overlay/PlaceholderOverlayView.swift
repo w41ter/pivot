@@ -172,7 +172,7 @@ struct CompactLauncherView: View {
                     .foregroundStyle(.secondary)
             }
 
-            TextField("Type / for commands or /win to search windows", text: Binding(
+            TextField("Type / for commands, /win for windows, or /app for apps", text: Binding(
                 get: { viewModel.inputText },
                 set: { viewModel.onInputChanged($0) }
             ))
@@ -396,6 +396,28 @@ struct CompactLauncherView: View {
                                 )
                         }
                     }
+                case let .app(result):
+                    highlightedText(result.app.appName, font: .headline)
+                        .foregroundStyle(rowTitleColor(isSelected: isSelected))
+                        .lineLimit(1)
+
+                    HStack(spacing: CompactLauncherStyle.rowDetailSpacing) {
+                        highlightedText(result.app.bundleID ?? "No bundle identifier", font: .caption)
+                            .foregroundStyle(rowSecondaryTextColor(isSelected: isSelected))
+                            .lineLimit(1)
+
+                        if result.app.isActive {
+                            Text("Active")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(rowTertiaryTextColor(isSelected: isSelected))
+                                .padding(.horizontal, CompactLauncherStyle.rowBadgeHorizontalPadding)
+                                .padding(.vertical, CompactLauncherStyle.rowBadgeVerticalPadding)
+                                .background(
+                                    Capsule(style: .continuous)
+                                        .fill(Color.white.opacity(CompactLauncherStyle.rowBadgeBackgroundOpacity))
+                                )
+                        }
+                    }
                 }
             }
 
@@ -427,6 +449,8 @@ struct CompactLauncherView: View {
             return "chevron.forward"
         case .window:
             return "macwindow"
+        case .app:
+            return "app.badge"
         }
     }
 
@@ -436,6 +460,8 @@ struct CompactLauncherView: View {
             return "arrow.turn.down.left"
         case .window:
             return "arrow.up.forward.app"
+        case .app:
+            return "arrow.up.right.square"
         }
     }
 
@@ -497,11 +523,21 @@ struct CompactLauncherView: View {
     }
 
     private var searchTerms: [String] {
-        viewModel.inputText
+        let tokens = viewModel.inputText
             .trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: "/win", with: "", options: [.anchored])
-            .replacingOccurrences(of: "/", with: "", options: [.anchored])
-            .split(whereSeparator: \ .isWhitespace)
+            .split(whereSeparator: \.isWhitespace)
+            .map(String.init)
+
+        return tokens
+            .dropFirst(tokens.first?.hasPrefix("/") == true ? 1 : 0)
+            .map { token in
+                guard let separator = token.firstIndex(of: ":") else {
+                    return token
+                }
+
+                let valueStart = token.index(after: separator)
+                return String(token[valueStart...])
+            }
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { $0.count >= CompactLauncherStyle.minimumSearchTermLength }
     }

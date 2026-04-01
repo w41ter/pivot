@@ -7,7 +7,7 @@ protocol LauncherViewModeling: ObservableObject {
     var inputText: String { get }
     var state: LauncherState { get }
     func onAppear()
-    func present(windows: [WindowRecord]?, inputText: String, permissionState: AccessibilityStatus)
+    func present(windows: [WindowRecord]?, apps: [AppRecord]?, inputText: String, permissionState: AccessibilityStatus)
     func onInputChanged(_ text: String)
     func moveSelectionUp()
     func moveSelectionDown()
@@ -15,6 +15,7 @@ protocol LauncherViewModeling: ObservableObject {
     func confirmSelection() async
     func dismiss()
     func updateWindows(_ windows: [WindowRecord]?)
+    func updateApps(_ apps: [AppRecord]?)
     func handleTab()
 }
 
@@ -31,18 +32,21 @@ final class LauncherViewModel: LauncherViewModeling {
     private let settingsOpener: () -> Void
     private let runtimeOpener: () -> Void
     private let windowActivator: (WindowRecord) throws -> Void
+    private let appActivator: (AppRecord) throws -> Void
     private let activationRecorder: (WindowID, String, Date) -> Void
     private let currentDate: () -> Date
     private let onDismissRequested: () -> Void
     private let commandSuggestionsProvider: (String) -> [CommandSuggestion]
-    private let requestWindowsRefresh: () -> Void
+    private let requestSearchRefresh: (String) -> Void
 
     private var sharedAppStatus: SharedAppStatus
     private var windows: [WindowRecord]?
-    private var isLoadingWindows = false
+    private var apps: [AppRecord]?
+    private var isLoadingResults = false
 
     init(
         windows: [WindowRecord]? = nil,
+        apps: [AppRecord]? = nil,
         initialInput: String = "",
         initialPermissionState: AccessibilityStatus = .notDetermined,
         initialSharedAppStatus: SharedAppStatus? = nil,
@@ -53,13 +57,15 @@ final class LauncherViewModel: LauncherViewModeling {
         settingsOpener: @escaping () -> Void = {},
         runtimeOpener: @escaping () -> Void = {},
         windowActivator: @escaping (WindowRecord) throws -> Void = { _ in },
+        appActivator: @escaping (AppRecord) throws -> Void = { _ in },
         activationRecorder: @escaping (WindowID, String, Date) -> Void = { _, _, _ in },
         currentDate: @escaping () -> Date = Date.init,
         onDismissRequested: @escaping () -> Void = {},
-        requestWindowsRefresh: @escaping () -> Void = {},
+        requestSearchRefresh: @escaping (String) -> Void = { _ in },
         commandSuggestionsProvider: ((String) -> [CommandSuggestion])? = nil
     ) {
         self.windows = windows
+        self.apps = apps
         self.queryParser = queryParser
         self.searchUseCase = searchUseCase
         self.permissionStatusProvider = permissionStatusProvider
@@ -67,10 +73,11 @@ final class LauncherViewModel: LauncherViewModeling {
         self.settingsOpener = settingsOpener
         self.runtimeOpener = runtimeOpener
         self.windowActivator = windowActivator
+        self.appActivator = appActivator
         self.activationRecorder = activationRecorder
         self.currentDate = currentDate
         self.onDismissRequested = onDismissRequested
-        self.requestWindowsRefresh = requestWindowsRefresh
+        self.requestSearchRefresh = requestSearchRefresh
         self.commandSuggestionsProvider = commandSuggestionsProvider ?? Self.defaultCommandSuggestions(for:)
         self.sharedAppStatus = initialSharedAppStatus ?? SharedAppStatus(
             accessibilityStatus: initialPermissionState,
@@ -81,6 +88,7 @@ final class LauncherViewModel: LauncherViewModeling {
         state = Self.makeState(
             inputText: initialInput,
             windows: windows,
+            apps: apps,
             permissionState: initialPermissionState,
             appStatus: self.sharedAppStatus.appStatus,
             queryParser: queryParser,
@@ -102,12 +110,13 @@ final class LauncherViewModel: LauncherViewModeling {
         refreshState(inputText: inputText, permissionState: permissionStatusProvider(), messageOverride: nil)
     }
 
-    func present(windows: [WindowRecord]?, inputText: String = "", permissionState: AccessibilityStatus) {
+    func present(windows: [WindowRecord]?, apps: [AppRecord]?, inputText: String = "", permissionState: AccessibilityStatus) {
         AppLogger.ui.info(
-            "Launcher view model presenting overlay with \(windows?.count ?? 0, privacy: .public) windows and permission status \(permissionState.displayName, privacy: .public)"
+            "Launcher view model presenting overlay with \(windows?.count ?? 0, privacy: .public) windows, \(apps?.count ?? 0, privacy: .public) apps and permission status \(permissionState.displayName, privacy: .public)"
         )
         self.windows = windows
-        isLoadingWindows = false
+        self.apps = apps
+        isLoadingResults = false
         refreshState(inputText: inputText, permissionState: permissionState, messageOverride: nil)
         setVisibility(true)
     }
@@ -160,7 +169,7 @@ final class LauncherViewModel: LauncherViewModeling {
                 permissionRequester()
             }
 
-            isLoadingWindows = false
+            isLoadingResults = false
             refreshState(inputText: inputText, permissionState: permissionStatusProvider(), messageOverride: nil)
             return
         }
@@ -185,13 +194,33 @@ final class LauncherViewModel: LauncherViewModeling {
                 )
                 dismiss()
             } catch {
-                isLoadingWindows = false
+                isLoadingResults = false
                 refreshState(
                     inputText: inputText,
                     permissionState: permissionState,
                     messageOverride: LauncherMessage(
                         kind: .error,
                         text: Self.activationErrorMessage(for: error, window: result.window)
+                    )
+                )
+            }
+        case let .app(result):
+            do {
+                try appActivator(result.app)
+                activationRecorder(
+                    WindowID(rawValue: result.app.id.rawValue),
+                    SearchUseCase.queryFingerprint(for: queryParser.parse(inputText)),
+                    currentDate()
+                )
+                dismiss()
+            } catch {
+                isLoadingResults = false
+                refreshState(
+                    inputText: inputText,
+                    permissionState: permissionState,
+                    messageOverride: LauncherMessage(
+                        kind: .error,
+                        text: Self.activationErrorMessage(for: error, app: result.app)
                     )
                 )
             }
@@ -203,13 +232,24 @@ final class LauncherViewModel: LauncherViewModeling {
         onDismissRequested()
         setVisibility(false)
         windows = nil
-        isLoadingWindows = false
+        apps = nil
+        isLoadingResults = false
         refreshState(inputText: "", permissionState: permissionStatusProvider(), messageOverride: nil)
     }
 
     func updateWindows(_ windows: [WindowRecord]?) {
         self.windows = windows
-        isLoadingWindows = false
+        isLoadingResults = false
+        rebuildState(
+            inputText: inputText,
+            permissionState: permissionStatusProvider(),
+            messageOverride: nil
+        )
+    }
+
+    func updateApps(_ apps: [AppRecord]?) {
+        self.apps = apps
+        isLoadingResults = false
         rebuildState(
             inputText: inputText,
             permissionState: permissionStatusProvider(),
@@ -293,13 +333,14 @@ final class LauncherViewModel: LauncherViewModeling {
         state = Self.makeState(
             inputText: inputText,
             windows: windows,
+            apps: apps,
             permissionState: permissionState,
             appStatus: sharedAppStatus.appStatus,
             queryParser: queryParser,
             searchUseCase: searchUseCase,
             currentSelection: state.selectedIndex,
             messageOverride: messageOverride,
-            isLoading: isLoadingWindows,
+            isLoading: isLoadingResults,
             commandSuggestionsProvider: commandSuggestionsProvider
         )
     }
@@ -311,9 +352,9 @@ final class LauncherViewModel: LauncherViewModeling {
     ) {
         self.inputText = inputText
 
-        if shouldRequestWindowsRefresh(for: inputText, permissionState: permissionState) {
-            isLoadingWindows = true
-            requestWindowsRefresh()
+        if shouldRequestSearchRefresh(for: inputText, permissionState: permissionState) {
+            isLoadingResults = true
+            requestSearchRefresh(inputText)
         }
 
         rebuildState(
@@ -323,11 +364,19 @@ final class LauncherViewModel: LauncherViewModeling {
         )
     }
 
-    private func shouldRequestWindowsRefresh(for inputText: String, permissionState: AccessibilityStatus) -> Bool {
+    private func shouldRequestSearchRefresh(for inputText: String, permissionState: AccessibilityStatus) -> Bool {
         guard permissionState == .authorized else { return false }
-        guard windows == nil else { return false }
-        guard isLoadingWindows == false else { return false }
-        return Self.isExplicitWinSearchInput(inputText)
+        guard isLoadingResults == false else { return false }
+
+        if Self.isExplicitWinSearchInput(inputText) {
+            return windows == nil
+        }
+
+        if Self.isExplicitAppSearchInput(inputText) {
+            return apps == nil
+        }
+
+        return false
     }
 
     private static func formatSource(source: String, fileID: StaticString, line: UInt) -> String {
@@ -339,6 +388,7 @@ final class LauncherViewModel: LauncherViewModeling {
     private static func makeState(
         inputText: String,
         windows: [WindowRecord]?,
+        apps: [AppRecord]?,
         permissionState: AccessibilityStatus,
         appStatus: AppStatus,
         queryParser: QueryParsing,
@@ -364,7 +414,9 @@ final class LauncherViewModel: LauncherViewModeling {
         }
 
         let trimmed = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.hasPrefix("/") && trimmed.hasPrefix(QueryCommand.win.rawValue) == false {
+        if trimmed.hasPrefix("/") &&
+            Self.isExplicitWinSearchInput(trimmed) == false &&
+            Self.isExplicitAppSearchInput(trimmed) == false {
             let commands = commandSuggestionsProvider(trimmed).map(LauncherListItem.command)
             return LauncherState(
                 inputText: inputText,
@@ -378,6 +430,23 @@ final class LauncherViewModel: LauncherViewModeling {
         }
 
         guard Self.isExplicitWinSearchInput(inputText) else {
+            if Self.isExplicitAppSearchInput(inputText) {
+                let query = queryParser.parse(inputText)
+                let loadedApps = apps ?? []
+                let results = searchUseCase.searchApps(query: query, in: loadedApps)
+                let items = results.map(LauncherListItem.app)
+
+                return LauncherState(
+                    inputText: inputText,
+                    mode: .appResults,
+                    items: items,
+                    selectedIndex: adjustedSelectionIndex(current: currentSelection, count: items.count),
+                    appStatus: appStatus,
+                    message: messageOverride ?? Self.appMessage(for: query, apps: apps, resultCount: results.count, isLoading: isLoading),
+                    isLoading: isLoading
+                )
+            }
+
             return LauncherState(
                 inputText: inputText,
                 mode: .windowResults,
@@ -410,6 +479,37 @@ final class LauncherViewModel: LauncherViewModeling {
 
         guard let current else { return 0 }
         return min(max(current, 0), count - 1)
+    }
+
+    private static func appMessage(
+        for query: WindowQuery,
+        apps: [AppRecord]?,
+        resultCount: Int,
+        isLoading: Bool
+    ) -> LauncherMessage? {
+        if isLoading {
+            return LauncherMessage(kind: .info, text: "Loading apps...")
+        }
+
+        if query.isValid == false {
+            if case let .unknown(command) = query.command {
+                return LauncherMessage(kind: .error, text: "Unknown command: \(command)")
+            }
+
+            return LauncherMessage(kind: .error, text: "Invalid command input.")
+        }
+
+        guard resultCount == 0 else { return nil }
+
+        guard let apps else {
+            return LauncherMessage(kind: .info, text: "Type /app to load running apps.")
+        }
+
+        if apps.isEmpty {
+            return LauncherMessage(kind: .emptyResults, text: "No running apps are available.")
+        }
+
+        return LauncherMessage(kind: .emptyResults, text: "No running apps match the current input.")
     }
 
     private static func windowMessage(
@@ -451,7 +551,7 @@ final class LauncherViewModel: LauncherViewModeling {
 
     private static func idleMessage(for input: String) -> LauncherMessage? {
         guard input.isEmpty == false else { return nil }
-        return LauncherMessage(kind: .info, text: "Type /win to search windows.")
+        return LauncherMessage(kind: .info, text: "Type /win to search windows or /app to search apps.")
     }
 
     private static func commandMessage(for input: String, count: Int) -> LauncherMessage? {
@@ -470,6 +570,13 @@ final class LauncherViewModel: LauncherViewModeling {
                 summary: "Switch back to window search mode.",
                 completion: "/win ",
                 action: .completeInput(replacement: "/win ")
+            ),
+            CommandSuggestion(
+                id: "app",
+                command: "/app",
+                summary: "Search running applications.",
+                completion: "/app ",
+                action: .completeInput(replacement: "/app ")
             ),
             CommandSuggestion(
                 id: "settings",
@@ -497,6 +604,10 @@ final class LauncherViewModel: LauncherViewModeling {
         return "Activation failed for \(window.appName): \(String(describing: error))"
     }
 
+    private static func activationErrorMessage(for error: Error, app: AppRecord) -> String {
+        return "Activation failed for \(app.appName): \(String(describing: error))"
+    }
+
     private static func isExplicitWinSearchInput(_ inputText: String) -> Bool {
         let trimmed = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.hasPrefix("/") else { return false }
@@ -507,5 +618,17 @@ final class LauncherViewModel: LauncherViewModeling {
             .map(String.init) ?? trimmed
 
         return commandToken.lowercased() == QueryCommand.win.rawValue
+    }
+
+    private static func isExplicitAppSearchInput(_ inputText: String) -> Bool {
+        let trimmed = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.hasPrefix("/") else { return false }
+
+        let commandToken = trimmed
+            .split(maxSplits: 1, whereSeparator: \.isWhitespace)
+            .first
+            .map(String.init) ?? trimmed
+
+        return commandToken.lowercased() == QueryCommand.app.rawValue
     }
 }

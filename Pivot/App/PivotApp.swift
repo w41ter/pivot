@@ -17,8 +17,10 @@ struct PivotApp: App {
         let hotkeyService = GlobalHotkeyService(registry: hotkeyRegistry)
         let screenService = ScreenService()
         let windowDiscoveryService = AXWindowDiscoveryService()
+        let appDiscoveryService = AppDiscoveryService()
         let metadataResolver = WindowMetadataResolver(screenService: screenService)
         let windowActivationService = AXWindowActivationService()
+        let appActivationService = AppActivationService()
         let windowMutationService = AXWindowMutationService()
         let settingsCoordinator = SettingsCoordinator(settingsStore: settingsStore)
         let runtimeHost = JavaScriptRuntimeHost(
@@ -46,8 +48,10 @@ struct PivotApp: App {
             hotkeyService: hotkeyService,
             screenService: screenService,
             windowDiscoveryService: windowDiscoveryService,
+            appDiscoveryService: appDiscoveryService,
             metadataResolver: metadataResolver,
             windowActivationService: windowActivationService,
+            appActivationService: appActivationService,
             settingsOpener: {
                 routeSettingsWindow?(.launcherCommand)
             },

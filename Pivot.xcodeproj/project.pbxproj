@@ -58,6 +58,12 @@
 		A0000000000000000000008A /* WindowLayoutStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000008B /* WindowLayoutStore.swift */; };
 		A0000000000000000000008C /* AXWindowMutationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000008D /* AXWindowMutationService.swift */; };
 		A0000000000000000000008E /* JavaScriptRuntimeHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000008F /* JavaScriptRuntimeHost.swift */; };
+		A00000000000000000000094 /* AppRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000095 /* AppRecord.swift */; };
+		A00000000000000000000096 /* AppSearchResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000097 /* AppSearchResult.swift */; };
+		A00000000000000000000098 /* AppSearchEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000099 /* AppSearchEngine.swift */; };
+		A0000000000000000000009A /* AppSearchIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000009B /* AppSearchIndex.swift */; };
+		A0000000000000000000009C /* AppDiscoveryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000009D /* AppDiscoveryService.swift */; };
+		A0000000000000000000009E /* AppActivationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000009F /* AppActivationService.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -114,6 +120,12 @@
 		A0000000000000000000008B /* WindowLayoutStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowLayoutStore.swift; sourceTree = "<group>"; };
 		A0000000000000000000008D /* AXWindowMutationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AXWindowMutationService.swift; sourceTree = "<group>"; };
 		A0000000000000000000008F /* JavaScriptRuntimeHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JavaScriptRuntimeHost.swift; sourceTree = "<group>"; };
+		A00000000000000000000095 /* AppRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRecord.swift; sourceTree = "<group>"; };
+		A00000000000000000000097 /* AppSearchResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSearchResult.swift; sourceTree = "<group>"; };
+		A00000000000000000000099 /* AppSearchEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSearchEngine.swift; sourceTree = "<group>"; };
+		A0000000000000000000009B /* AppSearchIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSearchIndex.swift; sourceTree = "<group>"; };
+		A0000000000000000000009D /* AppDiscoveryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDiscoveryService.swift; sourceTree = "<group>"; };
+		A0000000000000000000009F /* AppActivationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppActivationService.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -251,6 +263,8 @@
 			isa = PBXGroup;
 			children = (
 				A00000000000000000000050 /* ActivationResult.swift */,
+				A00000000000000000000095 /* AppRecord.swift */,
+				A00000000000000000000097 /* AppSearchResult.swift */,
 				A00000000000000000000064 /* AppStatus.swift */,
 				A00000000000000000000045 /* DiscoveredWindow.swift */,
 				A00000000000000000000087 /* DisplayDirection.swift */,
@@ -282,6 +296,8 @@
 		A00000000000000000000053 /* Search */ = {
 			isa = PBXGroup;
 			children = (
+				A00000000000000000000099 /* AppSearchEngine.swift */,
+				A0000000000000000000009B /* AppSearchIndex.swift */,
 				A00000000000000000000077 /* PhoneticEncoding.swift */,
 				A00000000000000000000052 /* QueryParser.swift */,
 				A00000000000000000000060 /* SearchEngine.swift */,
@@ -296,6 +312,8 @@
 			children = (
 				A0000000000000000000002E /* AccessibilityStatus.swift */,
 				A0000000000000000000002F /* AccessibilityPermissionService.swift */,
+				A0000000000000000000009F /* AppActivationService.swift */,
+				A0000000000000000000009D /* AppDiscoveryService.swift */,
 				A00000000000000000000049 /* AXWindowDiscoveryService.swift */,
 				A0000000000000000000004E /* AXWindowActivationService.swift */,
 				A0000000000000000000008D /* AXWindowMutationService.swift */,
@@ -441,9 +459,13 @@
 				A0000000000000000000004D /* AXWindowActivationService.swift in Sources */,
 				A0000000000000000000008C /* AXWindowMutationService.swift in Sources */,
 				A0000000000000000000004F /* ActivationResult.swift in Sources */,
+				A00000000000000000000094 /* AppRecord.swift in Sources */,
+				A00000000000000000000096 /* AppSearchResult.swift in Sources */,
 				A00000000000000000000051 /* QueryParser.swift in Sources */,
 				A00000000000000000000054 /* OverlayViewModel.swift in Sources */,
 				A0000000000000000000005B /* UsageHistory.swift in Sources */,
+				A00000000000000000000098 /* AppSearchEngine.swift in Sources */,
+				A0000000000000000000009A /* AppSearchIndex.swift in Sources */,
 				A00000000000000000000076 /* PhoneticEncoding.swift in Sources */,
 				A0000000000000000000005D /* SearchScorer.swift in Sources */,
 				A0000000000000000000005F /* SearchEngine.swift in Sources */,
@@ -465,6 +487,8 @@
 				A00000000000000000000071 /* SettingsStore.swift in Sources */,
 				A00000000000000000000074 /* SharedAppStatus.swift in Sources */,
 				A0000000000000000000008A /* WindowLayoutStore.swift in Sources */,
+				A0000000000000000000009E /* AppActivationService.swift in Sources */,
+				A0000000000000000000009C /* AppDiscoveryService.swift in Sources */,
 				A0000000000000000000008E /* JavaScriptRuntimeHost.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
