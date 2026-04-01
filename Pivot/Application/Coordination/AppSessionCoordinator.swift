@@ -97,10 +97,17 @@ final class AppSessionCoordinator: ObservableObject {
 
     func requestAccessibilityPermission() {
         appCoordinator.requestAccessibilityPermission()
+        syncSharedAppStatus()
     }
 
     func refreshAccessibilityStatus() {
         appCoordinator.refreshAccessibilityStatus()
+        syncSharedAppStatus()
+    }
+
+    func handleApplicationDidBecomeActive() {
+        refreshAccessibilityStatus()
+        retryHotkeyRegistrationIfNeeded()
     }
 
     func updateHotkey(_ hotkey: GlobalHotkey) {
@@ -146,5 +153,10 @@ final class AppSessionCoordinator: ObservableObject {
             try? await Task.sleep(for: .milliseconds(400))
             self?.retryHotkeyRegistrationIfNeeded()
         }
+    }
+
+    private func syncSharedAppStatus() {
+        statusCoordinator.updateAccessibilityStatus(appCoordinator.accessibilityStatus)
+        appCoordinator.updateSharedAppStatus(statusCoordinator.sharedStatus)
     }
 }

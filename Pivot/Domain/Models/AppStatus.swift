@@ -48,13 +48,13 @@ enum AppStatus: Equatable {
     var menuBarStatusLine: String {
         switch self {
         case .ready:
-            "Status: Ready"
+            "Ready"
         case .accessibilityPermissionMissing:
-            "Status: Accessibility Permission Missing"
+            "Accessibility Needed"
         case .hotkeyInactive:
-            "Status: Hotkey Starting"
+            "Hotkey Starting"
         case .hotkeyUnavailable:
-            "Status: Hotkey Unavailable"
+            "Hotkey Unavailable"
         }
     }
 

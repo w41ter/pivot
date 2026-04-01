@@ -80,19 +80,19 @@ final class AppStatusTests: XCTestCase {
     func testMenuBarHintUsesStableSharedStatusMessaging() {
         XCTAssertEqual(
             AppStatus.ready.menuBarStatusLine,
-            "Status: Ready"
+            "Ready"
         )
         XCTAssertEqual(
             AppStatus.accessibilityPermissionMissing.menuBarStatusLine,
-            "Status: Accessibility Permission Missing"
+            "Accessibility Needed"
         )
         XCTAssertEqual(
             AppStatus.hotkeyUnavailable(reason: "Shortcut is already in use.").menuBarStatusLine,
-            "Status: Hotkey Unavailable"
+            "Hotkey Unavailable"
         )
         XCTAssertEqual(
             AppStatus.hotkeyUnavailable(reason: "Shortcut is already in use.").menuBarHint,
-            "Pivot. Status: Hotkey Unavailable. Shortcut is already in use."
+            "Pivot. Hotkey Unavailable. Shortcut is already in use."
         )
     }
 }

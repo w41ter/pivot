@@ -89,7 +89,7 @@ struct PivotApp: App {
         )
         appDelegate.showsDebugWindowOnLaunch = launchConfiguration.showsDebugWindow
         appDelegate.onDidFinishLaunching = { sessionCoordinator.start() }
-        appDelegate.onDidBecomeActive = { sessionCoordinator.retryHotkeyRegistrationIfNeeded() }
+        appDelegate.onDidBecomeActive = { sessionCoordinator.handleApplicationDidBecomeActive() }
 
         AppLogger.app.notice("Application launch initialized")
     }
@@ -126,10 +126,20 @@ private struct AppMenuBarLabel: View {
 
 private struct AppMenuBarContent: View {
     @ObservedObject var appSessionCoordinator: AppSessionCoordinator
+    @ObservedObject private var statusCoordinator: StatusCoordinator
+
+    init(appSessionCoordinator: AppSessionCoordinator) {
+        self.appSessionCoordinator = appSessionCoordinator
+        self.statusCoordinator = appSessionCoordinator.statusCoordinator
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        Group {
             statusSummary
+
+            if appStatus == .accessibilityPermissionMissing {
+                permissionActions
+            }
 
             Divider()
 
@@ -146,24 +156,39 @@ private struct AppMenuBarContent: View {
             }
             .keyboardShortcut("q")
         }
-        .frame(minWidth: 260)
+        .onAppear {
+            appSessionCoordinator.refreshAccessibilityStatus()
+        }
     }
 
     private var appStatus: AppStatus {
-        appSessionCoordinator.statusCoordinator.appStatus
+        statusCoordinator.appStatus
     }
 
     private var statusSummary: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        Button {
+        } label: {
             Label(appStatus.menuBarStatusLine, systemImage: appStatus.menuBarSymbolName)
-                .font(.headline)
-
-            Text(appStatus.detailMessage)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
         }
+        .disabled(true)
         .help(appStatus.menuBarHint)
-        .accessibilityElement(children: .combine)
+        .frame(minWidth: 220, alignment: .leading)
+    }
+
+    private var permissionActions: some View {
+        Group {
+            Button {
+                appSessionCoordinator.requestAccessibilityPermission()
+            } label: {
+                Label("Grant Access", systemImage: "hand.raised")
+            }
+
+            Button {
+                appSessionCoordinator.refreshAccessibilityStatus()
+            } label: {
+                Label("Refresh Access", systemImage: "arrow.clockwise")
+            }
+        }
     }
 }
 

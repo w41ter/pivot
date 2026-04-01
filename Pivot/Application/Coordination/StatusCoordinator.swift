@@ -20,11 +20,17 @@ final class StatusCoordinator: ObservableObject {
     }
 
     func updateAccessibilityStatus(_ status: AccessibilityStatus) {
-        sharedStatus.accessibilityStatus = status
+        sharedStatus = SharedAppStatus(
+            accessibilityStatus: status,
+            hotkeyRegistrationStatus: sharedStatus.hotkeyRegistrationStatus
+        )
     }
 
     func updateHotkeyRegistrationStatus(_ status: GlobalHotkeyRegistrationStatus) {
-        sharedStatus.hotkeyRegistrationStatus = status
+        sharedStatus = SharedAppStatus(
+            accessibilityStatus: sharedStatus.accessibilityStatus,
+            hotkeyRegistrationStatus: status
+        )
     }
 
     static func deriveAppStatus(
