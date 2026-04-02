@@ -167,7 +167,7 @@ final class LauncherViewModelTests: XCTestCase {
     }
 
     @MainActor
-    func testTabReturnsToResultNavigationAfterCommandCompletion() {
+    func testTabDoesNotMoveResultSelectionOutsideCommandSuggestionMode() {
         let windows = [
             makeWindow(id: "1", appName: "Feishu", title: "Chat"),
             makeWindow(id: "2", appName: "Finder", title: "Documents")
@@ -185,7 +185,7 @@ final class LauncherViewModelTests: XCTestCase {
 
         viewModel.handleTab()
 
-        XCTAssertEqual(viewModel.state.selectedIndex, 1)
+        XCTAssertEqual(viewModel.state.selectedIndex, 0)
     }
 
     @MainActor

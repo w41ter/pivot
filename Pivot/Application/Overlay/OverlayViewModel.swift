@@ -265,10 +265,7 @@ final class LauncherViewModel: LauncherViewModeling {
            state.items.indices.contains(selectedIndex),
            case let .command(command) = state.items[selectedIndex] {
             complete(command: command)
-            return
         }
-
-        moveSelectionDown()
     }
 
     func updateSharedAppStatus(_ sharedAppStatus: SharedAppStatus) {
@@ -290,7 +287,11 @@ final class LauncherViewModel: LauncherViewModeling {
     }
 
     private func complete(command: CommandSuggestion) {
-        refreshState(inputText: command.completion, permissionState: permissionStatusProvider(), messageOverride: nil)
+        refreshState(
+            inputText: command.completion,
+            permissionState: permissionStatusProvider(),
+            messageOverride: nil
+        )
     }
 
     private func updateSelection(_ selectedIndex: Int) {

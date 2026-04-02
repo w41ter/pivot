@@ -99,7 +99,6 @@ private enum CompactLauncherStyle {
 struct CompactLauncherView: View {
     @ObservedObject var viewModel: LauncherViewModel
 
-    @FocusState private var isInputFocused: Bool
     @State private var hoveredItemID: String?
 
     var body: some View {
@@ -133,24 +132,8 @@ struct CompactLauncherView: View {
             radius: CompactLauncherStyle.panelShadowRadius,
             y: CompactLauncherStyle.panelShadowYOffset
         )
-        .background(
-            LauncherKeyboardMonitor(
-                isEnabled: isInputFocused && viewModel.isVisible,
-                onTab: { viewModel.handleTab() }
-            )
-        )
         .onAppear {
             viewModel.onAppear()
-        }
-        .onMoveCommand { direction in
-            switch direction {
-            case .up:
-                viewModel.moveSelectionUp()
-            case .down:
-                viewModel.moveSelectionDown()
-            default:
-                break
-            }
         }
         .onExitCommand {
             viewModel.dismiss()
@@ -172,18 +155,30 @@ struct CompactLauncherView: View {
                     .foregroundStyle(.secondary)
             }
 
-            TextField("Type / for commands, /win for windows, or /app for apps", text: Binding(
-                get: { viewModel.inputText },
-                set: { viewModel.onInputChanged($0) }
-            ))
-            .textFieldStyle(.plain)
-            .font(.system(size: CompactLauncherStyle.inputFontSize, weight: .medium))
-            .focused($isInputFocused)
-            .onSubmit {
-                Task {
-                    await viewModel.confirmSelection()
+            LauncherInputField(
+                text: Binding(
+                    get: { viewModel.inputText },
+                    set: { viewModel.onInputChanged($0) }
+                ),
+                placeholder: "Type / for commands, /win for windows, or /app for apps",
+                isFocused: viewModel.isVisible,
+                font: .systemFont(ofSize: CompactLauncherStyle.inputFontSize, weight: .medium),
+                onSubmit: {
+                    Task {
+                        await viewModel.confirmSelection()
+                    }
+                },
+                onTab: {
+                    viewModel.handleTab()
+                },
+                onMoveUp: {
+                    viewModel.moveSelectionUp()
+                },
+                onMoveDown: {
+                    viewModel.moveSelectionDown()
                 }
-            }
+            )
+            .frame(maxWidth: .infinity)
 
             if viewModel.state.isLoading {
                 ProgressView()
@@ -645,71 +640,153 @@ private struct SharedLauncherStatusMessage {
     let text: String
 }
 
-private struct LauncherKeyboardMonitor: NSViewRepresentable {
-    let isEnabled: Bool
+private struct LauncherInputField: NSViewRepresentable {
+    @Binding var text: String
+    let placeholder: String
+    let isFocused: Bool
+    let font: NSFont
+    let onSubmit: () -> Void
     let onTab: () -> Void
+    let onMoveUp: () -> Void
+    let onMoveDown: () -> Void
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(onTab: onTab)
+        Coordinator(
+            text: $text,
+            onSubmit: onSubmit,
+            onTab: onTab,
+            onMoveUp: onMoveUp,
+            onMoveDown: onMoveDown
+        )
     }
 
-    func makeNSView(context: Context) -> MonitorView {
-        let view = MonitorView()
-        context.coordinator.hostView = view
-        context.coordinator.installMonitorIfNeeded()
-        return view
+    func makeNSView(context: Context) -> LauncherNSTextField {
+        let textField = LauncherNSTextField()
+        textField.delegate = context.coordinator
+        textField.placeholderString = placeholder
+        textField.font = font
+        textField.textColor = .labelColor
+        textField.isBordered = false
+        textField.isBezeled = false
+        textField.bezelStyle = .squareBezel
+        textField.backgroundColor = .clear
+        textField.drawsBackground = false
+        textField.focusRingType = .none
+        textField.isAutomaticTextCompletionEnabled = false
+        textField.lineBreakMode = .byClipping
+        textField.usesSingleLineMode = true
+        textField.maximumNumberOfLines = 1
+        textField.stringValue = text
+        context.coordinator.textField = textField
+        return textField
     }
 
-    func updateNSView(_ nsView: MonitorView, context: Context) {
-        context.coordinator.hostView = nsView
-        context.coordinator.isEnabled = isEnabled
+    func updateNSView(_ nsView: LauncherNSTextField, context: Context) {
+        context.coordinator.text = $text
+        context.coordinator.onSubmit = onSubmit
         context.coordinator.onTab = onTab
-        context.coordinator.installMonitorIfNeeded()
-    }
+        context.coordinator.onMoveUp = onMoveUp
+        context.coordinator.onMoveDown = onMoveDown
+        nsView.placeholderString = placeholder
+        nsView.font = font
 
-    static func dismantleNSView(_ nsView: MonitorView, coordinator: Coordinator) {
-        coordinator.removeMonitor()
+        if nsView.stringValue != text {
+            nsView.stringValue = text
+            context.coordinator.moveInsertionPointToEnd()
+        }
+
+        if isFocused {
+            context.coordinator.focusIfNeeded()
+        }
     }
 
     @MainActor
-    final class Coordinator {
-        weak var hostView: NSView?
-        var isEnabled = false
+    final class Coordinator: NSObject, NSTextFieldDelegate {
+        weak var textField: LauncherNSTextField?
+        var text: Binding<String>
+        var onSubmit: () -> Void
         var onTab: () -> Void
+        var onMoveUp: () -> Void
+        var onMoveDown: () -> Void
 
-        private var localMonitor: Any?
-
-        init(onTab: @escaping () -> Void) {
+        init(
+            text: Binding<String>,
+            onSubmit: @escaping () -> Void,
+            onTab: @escaping () -> Void,
+            onMoveUp: @escaping () -> Void,
+            onMoveDown: @escaping () -> Void
+        ) {
+            self.text = text
+            self.onSubmit = onSubmit
             self.onTab = onTab
+            self.onMoveUp = onMoveUp
+            self.onMoveDown = onMoveDown
         }
 
-        func installMonitorIfNeeded() {
-            guard localMonitor == nil else { return }
+        func controlTextDidChange(_ obj: Notification) {
+            guard let textField else { return }
+            guard text.wrappedValue != textField.stringValue else { return }
+            text.wrappedValue = textField.stringValue
+        }
 
-            localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
-                self?.handle(event) ?? event
+        func control(
+            _ control: NSControl,
+            textView: NSTextView,
+            doCommandBy commandSelector: Selector
+        ) -> Bool {
+            switch commandSelector {
+            case #selector(NSResponder.insertTab(_:)):
+                onTab()
+                moveInsertionPointToEnd()
+                return true
+            case #selector(NSResponder.insertNewline(_:)):
+                onSubmit()
+                return true
+            case #selector(NSResponder.moveUp(_:)):
+                onMoveUp()
+                return true
+            case #selector(NSResponder.moveDown(_:)):
+                onMoveDown()
+                return true
+            default:
+                return false
             }
         }
 
-        func removeMonitor() {
-            guard let localMonitor else { return }
-            NSEvent.removeMonitor(localMonitor)
-            self.localMonitor = nil
+        func focusIfNeeded() {
+            guard let textField, let window = textField.window else { return }
+            guard window.firstResponder !== textField.currentEditor() else { return }
+            guard window.firstResponder !== textField else {
+                moveInsertionPointToEnd()
+                return
+            }
+
+            window.makeFirstResponder(textField)
+            moveInsertionPointToEnd()
         }
 
-        private func handle(_ event: NSEvent) -> NSEvent? {
-            guard isEnabled else { return event }
-            guard event.keyCode == 48 else { return event }
-            guard event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty else { return event }
-            guard let hostView, event.window === hostView.window else { return event }
+        func moveInsertionPointToEnd() {
+            guard let textField else { return }
 
-            let firstResponder = hostView.window?.firstResponder
-            guard firstResponder is NSTextView else { return event }
+            if let editor = textField.currentEditor() {
+                let location = textField.stringValue.utf16.count
+                editor.selectedRange = NSRange(location: location, length: 0)
+                return
+            }
 
-            onTab()
-            return nil
+            textField.pendingSelectionLocation = textField.stringValue.utf16.count
         }
     }
+}
 
-    final class MonitorView: NSView {}
+private final class LauncherNSTextField: NSTextField {
+    var pendingSelectionLocation: Int?
+
+    override func becomeFirstResponder() -> Bool {
+        let becameFirstResponder = super.becomeFirstResponder()
+        guard becameFirstResponder, let pendingSelectionLocation else { return becameFirstResponder }
+        currentEditor()?.selectedRange = NSRange(location: pendingSelectionLocation, length: 0)
+        self.pendingSelectionLocation = nil
+        return becameFirstResponder
+    }
 }
