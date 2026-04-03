@@ -127,6 +127,15 @@ final class LauncherViewModel: LauncherViewModeling {
             return
         }
 
+        AppLogger.ui.debug(
+            """
+            Launcher input changed to \(text, privacy: .public); \
+            windowsLoaded=\(self.windows != nil, privacy: .public), \
+            appsLoaded=\(self.apps != nil, privacy: .public), \
+            isLoadingResults=\(self.isLoadingResults, privacy: .public)
+            """
+        )
+
         refreshState(inputText: text, permissionState: permissionStatusProvider(), messageOverride: nil)
     }
 
@@ -240,6 +249,12 @@ final class LauncherViewModel: LauncherViewModeling {
     func updateWindows(_ windows: [WindowRecord]?) {
         self.windows = windows
         isLoadingResults = false
+        AppLogger.ui.info(
+            """
+            Launcher windows updated with \(windows?.count ?? -1, privacy: .public) records; \
+            currentInput=\(self.inputText, privacy: .public)
+            """
+        )
         rebuildState(
             inputText: inputText,
             permissionState: permissionStatusProvider(),
@@ -295,6 +310,12 @@ final class LauncherViewModel: LauncherViewModeling {
     }
 
     private func updateSelection(_ selectedIndex: Int) {
+        AppLogger.ui.debug(
+            """
+            Updating launcher selection from \(self.state.selectedIndex ?? -1, privacy: .public) \
+            to \(selectedIndex, privacy: .public) with \(self.state.items.count, privacy: .public) items
+            """
+        )
         state = LauncherState(
             inputText: inputText,
             mode: state.mode,
@@ -353,7 +374,19 @@ final class LauncherViewModel: LauncherViewModeling {
     ) {
         self.inputText = inputText
 
-        if shouldRequestSearchRefresh(for: inputText, permissionState: permissionState) {
+        let shouldRefresh = shouldRequestSearchRefresh(for: inputText, permissionState: permissionState)
+        AppLogger.ui.debug(
+            """
+            Refreshing launcher state for input=\(inputText, privacy: .public); \
+            permission=\(permissionState.displayName, privacy: .public), \
+            shouldRefresh=\(shouldRefresh, privacy: .public), \
+            isLoadingResults(before)=\(self.isLoadingResults, privacy: .public), \
+            windowsLoaded=\(self.windows != nil, privacy: .public), \
+            appsLoaded=\(self.apps != nil, privacy: .public)
+            """
+        )
+
+        if shouldRefresh {
             isLoadingResults = true
             requestSearchRefresh(inputText)
         }
@@ -399,8 +432,9 @@ final class LauncherViewModel: LauncherViewModeling {
         isLoading: Bool,
         commandSuggestionsProvider: (String) -> [CommandSuggestion]
     ) -> LauncherState {
+        let computedState: LauncherState
         if permissionState != .authorized {
-            return LauncherState(
+            computedState = LauncherState(
                 inputText: inputText,
                 mode: .unavailable,
                 items: [],
@@ -412,67 +446,77 @@ final class LauncherViewModel: LauncherViewModeling {
                 ),
                 isLoading: false
             )
-        }
-
-        let trimmed = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.hasPrefix("/") &&
-            Self.isExplicitWinSearchInput(trimmed) == false &&
-            Self.isExplicitAppSearchInput(trimmed) == false {
-            let commands = commandSuggestionsProvider(trimmed).map(LauncherListItem.command)
-            return LauncherState(
-                inputText: inputText,
-                mode: .commandSuggestions,
-                items: commands,
-                selectedIndex: adjustedSelectionIndex(current: currentSelection, count: commands.count),
-                appStatus: appStatus,
-                message: messageOverride ?? Self.commandMessage(for: trimmed, count: commands.count),
-                isLoading: false
-            )
-        }
-
-        guard Self.isExplicitWinSearchInput(inputText) else {
-            if Self.isExplicitAppSearchInput(inputText) {
-                let query = queryParser.parse(inputText)
-                let loadedApps = apps ?? []
-                let results = searchUseCase.searchApps(query: query, in: loadedApps)
-                let items = results.map(LauncherListItem.app)
-
-                return LauncherState(
+        } else {
+            let trimmed = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.hasPrefix("/") &&
+                Self.isExplicitWinSearchInput(trimmed) == false &&
+                Self.isExplicitAppSearchInput(trimmed) == false {
+                let commands = commandSuggestionsProvider(trimmed).map(LauncherListItem.command)
+                computedState = LauncherState(
                     inputText: inputText,
-                    mode: .appResults,
+                    mode: .commandSuggestions,
+                    items: commands,
+                    selectedIndex: adjustedSelectionIndex(current: currentSelection, count: commands.count),
+                    appStatus: appStatus,
+                    message: messageOverride ?? Self.commandMessage(for: trimmed, count: commands.count),
+                    isLoading: false
+                )
+            } else if Self.isExplicitWinSearchInput(inputText) == false {
+                if Self.isExplicitAppSearchInput(inputText) {
+                    let query = queryParser.parse(inputText)
+                    let loadedApps = apps ?? []
+                    let results = searchUseCase.searchApps(query: query, in: loadedApps)
+                    let items = results.map(LauncherListItem.app)
+
+                    computedState = LauncherState(
+                        inputText: inputText,
+                        mode: .appResults,
+                        items: items,
+                        selectedIndex: adjustedSelectionIndex(current: currentSelection, count: items.count),
+                        appStatus: appStatus,
+                        message: messageOverride ?? Self.appMessage(for: query, apps: apps, resultCount: results.count, isLoading: isLoading),
+                        isLoading: isLoading
+                    )
+                } else {
+                    computedState = LauncherState(
+                        inputText: inputText,
+                        mode: .windowResults,
+                        items: [],
+                        selectedIndex: nil,
+                        appStatus: appStatus,
+                        message: messageOverride ?? Self.idleMessage(for: trimmed),
+                        isLoading: false
+                    )
+                }
+            } else {
+                let query = queryParser.parse(inputText)
+                let loadedWindows = windows ?? []
+                let results = searchUseCase.search(query: query, in: loadedWindows)
+                let items = results.map(LauncherListItem.window)
+
+                computedState = LauncherState(
+                    inputText: inputText,
+                    mode: .windowResults,
                     items: items,
                     selectedIndex: adjustedSelectionIndex(current: currentSelection, count: items.count),
                     appStatus: appStatus,
-                    message: messageOverride ?? Self.appMessage(for: query, apps: apps, resultCount: results.count, isLoading: isLoading),
+                    message: messageOverride ?? Self.windowMessage(for: query, windows: windows, resultCount: results.count, isLoading: isLoading),
                     isLoading: isLoading
                 )
             }
-
-            return LauncherState(
-                inputText: inputText,
-                mode: .windowResults,
-                items: [],
-                selectedIndex: nil,
-                appStatus: appStatus,
-                message: messageOverride ?? Self.idleMessage(for: trimmed),
-                isLoading: false
-            )
         }
 
-        let query = queryParser.parse(inputText)
-        let loadedWindows = windows ?? []
-        let results = searchUseCase.search(query: query, in: loadedWindows)
-        let items = results.map(LauncherListItem.window)
-
-        return LauncherState(
-            inputText: inputText,
-            mode: .windowResults,
-            items: items,
-            selectedIndex: adjustedSelectionIndex(current: currentSelection, count: items.count),
-            appStatus: appStatus,
-            message: messageOverride ?? Self.windowMessage(for: query, windows: windows, resultCount: results.count, isLoading: isLoading),
-            isLoading: isLoading
+        AppLogger.ui.debug(
+            """
+            makeState resolved input=\(inputText, privacy: .public), \
+            mode=\(String(describing: computedState.mode), privacy: .public), \
+            items=\(computedState.items.count, privacy: .public), \
+            selected=\(computedState.selectedIndex ?? -1, privacy: .public), \
+            message=\(computedState.message?.text ?? "none", privacy: .public), \
+            isLoading=\(computedState.isLoading, privacy: .public)
+            """
         )
+        return computedState
     }
 
     private static func adjustedSelectionIndex(current: Int?, count: Int) -> Int? {

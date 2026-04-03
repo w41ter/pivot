@@ -105,7 +105,6 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
             .sink { [weak self] state in
                 guard let self else { return }
                 self.launcherState = state
-                self.overlayPresenter.render(state: state)
             }
             .store(in: &cancellables)
 
@@ -141,7 +140,6 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
         }
         hotkeyService.start()
         refreshAccessibilityStatus()
-        overlayPresenter.render(state: launcherState)
         overlayPresenter.hide()
         isLauncherVisible = false
 
@@ -289,6 +287,13 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
     }
 
     private func refreshLauncherResultsIfNeeded(for inputText: String) {
+        AppLogger.coordination.debug(
+            """
+            Refresh launcher results requested for input=\(inputText, privacy: .public); \
+            visible=\(self.isLauncherVisible, privacy: .public), \
+            refreshingWindows=\(self.isRefreshingLauncherWindows, privacy: .public)
+            """
+        )
         if inputText.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix(QueryCommand.app.rawValue) {
             refreshLauncherAppsIfNeeded()
             return
@@ -298,9 +303,13 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
     }
 
     private func refreshLauncherWindowsIfNeeded() {
-        guard isRefreshingLauncherWindows == false else { return }
+        guard isRefreshingLauncherWindows == false else {
+            AppLogger.coordination.debug("Skipping window refresh because one is already in flight")
+            return
+        }
         refreshAccessibilityStatus()
         guard accessibilityStatus == .authorized else {
+            AppLogger.coordination.debug("Skipping window refresh because accessibility is not authorized")
             launcherViewModel.updateWindows(nil)
             return
         }
@@ -310,6 +319,10 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
         let windowDiscoveryService = self.windowDiscoveryService
         let metadataResolver = self.metadataResolver
         let activeScreenName = screenService.currentActiveScreen()?.name ?? "unknown"
+
+        AppLogger.coordination.info(
+            "Starting lazy window snapshot for input \(self.launcherState.inputText, privacy: .public)"
+        )
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let result: Result<[WindowRecord], Error>
@@ -325,6 +338,12 @@ final class AppCoordinator: ObservableObject, AppCoordinating {
                 guard let self else { return }
 
                 self.isRefreshingLauncherWindows = false
+                AppLogger.coordination.debug(
+                    """
+                    Lazy window snapshot completed; visible=\(self.isLauncherVisible, privacy: .public), \
+                    currentInput=\(self.launcherState.inputText, privacy: .public)
+                    """
+                )
 
                 guard self.isLauncherVisible else { return }
 

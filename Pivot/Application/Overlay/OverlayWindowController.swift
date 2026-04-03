@@ -6,19 +6,25 @@ protocol OverlayPresenting: AnyObject {
     func bind(viewModel: LauncherViewModel)
     func show()
     func hide()
-    func render(state: LauncherState)
 }
 
 @MainActor
 final class OverlayWindowController: OverlayPresenting {
-    private(set) var state: LauncherState = .initial()
     private weak var panel: OverlayPanel?
     private var hostingController: NSHostingController<CompactLauncherView>?
     private weak var boundViewModel: LauncherViewModel?
+    private var layoutCoordinator = OverlayHostLayoutCoordinator()
 
     func bind(viewModel: LauncherViewModel) {
         boundViewModel = viewModel
-        let hostingController = NSHostingController(rootView: CompactLauncherView(viewModel: viewModel))
+        let hostingController = NSHostingController(
+            rootView: CompactLauncherView(
+                viewModel: viewModel,
+                onMeasuredSizeChange: { [weak self] measuredSize in
+                    self?.contentLayoutDidChange(measuredSize: measuredSize)
+                }
+            )
+        )
         hostingController.view.translatesAutoresizingMaskIntoConstraints = false
         self.hostingController = hostingController
 
@@ -29,7 +35,8 @@ final class OverlayWindowController: OverlayPresenting {
 
     func show() {
         guard let panel else { return }
-        position(panel)
+        let command = layoutCoordinator.visibilityDidChange(isVisible: true)
+        apply(command, to: panel, fallbackToCurrentLayout: true)
         panel.alphaValue = 1
         panel.orderFrontRegardless()
         panel.makeKeyAndOrderFront(nil)
@@ -37,26 +44,9 @@ final class OverlayWindowController: OverlayPresenting {
     }
 
     func hide() {
+        _ = layoutCoordinator.visibilityDidChange(isVisible: false)
         panel?.orderOut(nil)
         AppLogger.ui.info("Overlay presenter hide requested")
-    }
-
-    func render(state: LauncherState) {
-        self.state = state
-        guard let panel else { return }
-
-        if panel.isVisible {
-            position(panel)
-        }
-
-        AppLogger.ui.debug(
-            """
-            Overlay state rendered: \
-            mode=\(String(describing: state.mode), privacy: .public), \
-            appStatus=\(state.appStatus.displayName, privacy: .public), \
-            status=\(state.message?.text ?? "none", privacy: .public)
-            """
-        )
     }
 
     private func makePanel() -> OverlayPanel {
@@ -77,18 +67,69 @@ final class OverlayWindowController: OverlayPresenting {
         return panel
     }
 
-    private func position(_ panel: NSPanel) {
+    private func contentLayoutDidChange(measuredSize: CGSize) {
+        guard let panel else { return }
+
+        let idealSize = idealContentSize(
+            proposedWidth: measuredSize.width > 0 ? measuredSize.width : panel.frame.width
+        )
+        let command = layoutCoordinator.contentLayoutDidChange(measuredSize: idealSize)
+        apply(command, to: panel, fallbackToCurrentLayout: false)
+    }
+
+    private func apply(
+        _ command: OverlayHostLayoutCommand?,
+        to panel: NSPanel,
+        fallbackToCurrentLayout: Bool
+    ) {
+        switch command {
+        case let .reposition(size):
+            position(panel, size: size)
+        case nil:
+            guard fallbackToCurrentLayout else { return }
+            position(panel, size: measuredSize(for: panel))
+        }
+    }
+
+    private func measuredSize(for panel: NSPanel) -> CGSize {
+        let proposedWidth = panel.frame.width > 0 ? panel.frame.width : 540
+        return idealContentSize(proposedWidth: proposedWidth)
+    }
+
+    private func idealContentSize(proposedWidth: CGFloat) -> CGSize {
+        guard let hostingController else { return .zero }
+
+        let fitted = hostingController.sizeThatFits(
+            in: CGSize(width: proposedWidth, height: .greatestFiniteMagnitude)
+        )
+        if fitted.width > 0, fitted.height > 0 {
+            return fitted
+        }
+
+        hostingController.view.layoutSubtreeIfNeeded()
+        return hostingController.view.fittingSize
+    }
+
+    private func position(_ panel: NSPanel, size: CGSize) {
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
 
-        panel.contentViewController?.view.layoutSubtreeIfNeeded()
-        let targetSize = panel.contentViewController?.view.fittingSize ?? panel.frame.size
+        let contentNeedsDisplayBefore = panel.contentView?.needsDisplay ?? false
         let visibleFrame = screen.visibleFrame
         let origin = CGPoint(
-            x: visibleFrame.midX - (targetSize.width / 2),
-            y: visibleFrame.maxY - targetSize.height - 120
+            x: visibleFrame.midX - (size.width / 2),
+            y: visibleFrame.maxY - size.height - 120
         )
 
-        panel.setFrame(NSRect(origin: origin, size: targetSize), display: false)
+        panel.setFrame(NSRect(origin: origin, size: size), display: true)
+        let contentNeedsDisplayAfter = panel.contentView?.needsDisplay ?? false
+        AppLogger.ui.debug(
+            """
+            Overlay panel positioned with size \(Int(size.width), privacy: .public)x\(Int(size.height), privacy: .public) \
+            at (\(Int(origin.x), privacy: .public), \(Int(origin.y), privacy: .public)); \
+            contentNeedsDisplayBefore=\(contentNeedsDisplayBefore, privacy: .public), \
+            contentNeedsDisplayAfter=\(contentNeedsDisplayAfter, privacy: .public)
+            """
+        )
     }
 }
 

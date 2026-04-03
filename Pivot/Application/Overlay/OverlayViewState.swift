@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 struct LauncherState: Equatable {
@@ -93,4 +94,45 @@ enum LauncherCommandAction: Equatable {
     case completeInput(replacement: String)
     case openSettings
     case openRuntime
+}
+
+enum OverlayHostLayoutCommand: Equatable {
+    case reposition(size: CGSize)
+}
+
+struct OverlayHostLayoutCoordinator {
+    private var isVisible = false
+    private var lastMeasuredSize: CGSize?
+    private var lastAppliedSize: CGSize?
+
+    mutating func stateDidChange() -> OverlayHostLayoutCommand? {
+        nil
+    }
+
+    mutating func visibilityDidChange(isVisible: Bool) -> OverlayHostLayoutCommand? {
+        self.isVisible = isVisible
+
+        guard isVisible, let lastMeasuredSize else {
+            if isVisible == false {
+                lastAppliedSize = nil
+            }
+            return nil
+        }
+
+        guard lastAppliedSize != lastMeasuredSize else { return nil }
+        lastAppliedSize = lastMeasuredSize
+        return .reposition(size: lastMeasuredSize)
+    }
+
+    mutating func contentLayoutDidChange(measuredSize: CGSize) -> OverlayHostLayoutCommand? {
+        guard measuredSize.width > 0, measuredSize.height > 0 else { return nil }
+
+        lastMeasuredSize = measuredSize
+
+        guard isVisible else { return nil }
+        guard lastAppliedSize != measuredSize else { return nil }
+
+        lastAppliedSize = measuredSize
+        return .reposition(size: measuredSize)
+    }
 }

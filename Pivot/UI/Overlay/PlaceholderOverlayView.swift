@@ -98,6 +98,7 @@ private enum CompactLauncherStyle {
 
 struct CompactLauncherView: View {
     @ObservedObject var viewModel: LauncherViewModel
+    var onMeasuredSizeChange: ((CGSize) -> Void)? = nil
 
     @State private var hoveredItemID: String?
 
@@ -132,8 +133,36 @@ struct CompactLauncherView: View {
             radius: CompactLauncherStyle.panelShadowRadius,
             y: CompactLauncherStyle.panelShadowYOffset
         )
+        .background(
+            GeometryReader { proxy in
+                Color.clear.preference(
+                    key: CompactLauncherMeasuredSizePreferenceKey.self,
+                    value: proxy.size
+                )
+            }
+        )
+        .onPreferenceChange(CompactLauncherMeasuredSizePreferenceKey.self) { size in
+            guard let onMeasuredSizeChange else { return }
+            AppLogger.ui.debug(
+                "Compact launcher measured content size \(Int(size.width), privacy: .public)x\(Int(size.height), privacy: .public)"
+            )
+            onMeasuredSizeChange(size)
+        }
         .onAppear {
             viewModel.onAppear()
+        }
+        .onChange(of: viewModel.state) { newState in
+            AppLogger.ui.debug(
+                """
+                Compact launcher observed state change: \
+                mode=\(String(describing: newState.mode), privacy: .public), \
+                items=\(newState.items.count, privacy: .public), \
+                selected=\(newState.selectedIndex ?? -1, privacy: .public), \
+                dropdownVisible=\(newState.isDropdownVisible, privacy: .public), \
+                message=\(newState.message?.text ?? "none", privacy: .public), \
+                isLoading=\(newState.isLoading, privacy: .public)
+                """
+            )
         }
         .onExitCommand {
             viewModel.dismiss()
@@ -634,6 +663,14 @@ struct CompactLauncherView: View {
     }
 }
 
+private struct CompactLauncherMeasuredSizePreferenceKey: PreferenceKey {
+    static let defaultValue: CGSize = .zero
+
+    static func reduce(value: inout CGSize, nextValue: () -> CGSize) {
+        value = nextValue()
+    }
+}
+
 private struct SharedLauncherStatusMessage {
     let symbolName: String
     let tint: Color
@@ -726,6 +763,9 @@ private struct LauncherInputField: NSViewRepresentable {
         func controlTextDidChange(_ obj: Notification) {
             guard let textField else { return }
             guard text.wrappedValue != textField.stringValue else { return }
+            AppLogger.ui.debug(
+                "Launcher text field emitted controlTextDidChange: \(textField.stringValue, privacy: .public)"
+            )
             text.wrappedValue = textField.stringValue
         }
 
