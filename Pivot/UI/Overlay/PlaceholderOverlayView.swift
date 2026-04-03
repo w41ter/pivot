@@ -260,7 +260,7 @@ struct CompactLauncherView: View {
                 scrollSelectionIfNeeded(with: proxy)
             }
         }
-        .frame(maxHeight: CompactLauncherStyle.rowHeight * CGFloat(viewModel.state.visibleRowCount) + CompactLauncherStyle.dropdownHeightPadding)
+        .frame(height: dropdownHeight)
         .background(
             RoundedRectangle(cornerRadius: CompactLauncherStyle.dropdownCornerRadius, style: .continuous)
                 .fill(Color.black.opacity(CompactLauncherStyle.dropdownBackgroundOpacity))
@@ -272,6 +272,12 @@ struct CompactLauncherView: View {
                     lineWidth: CompactLauncherStyle.dropdownBorderLineWidth
                 )
         )
+        .animation(.easeOut(duration: CompactLauncherStyle.scrollAnimationDuration), value: viewModel.state.visibleRowCount)
+    }
+
+    private var dropdownHeight: CGFloat {
+        CompactLauncherStyle.rowHeight * CGFloat(viewModel.state.visibleRowCount)
+            + CompactLauncherStyle.dropdownHeightPadding
     }
 
     private func inlineMessage(_ message: LauncherMessage) -> some View {
