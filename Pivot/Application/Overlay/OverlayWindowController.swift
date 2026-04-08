@@ -29,6 +29,10 @@ final class OverlayWindowController: OverlayPresenting {
         self.hostingController = hostingController
 
         let panel = self.panel ?? makePanel()
+        panel.onDismissRequested = { [weak self] in
+            guard let self, self.boundViewModel?.isVisible == true else { return }
+            self.boundViewModel?.dismiss()
+        }
         panel.contentViewController = hostingController
         self.panel = panel
     }
@@ -45,7 +49,7 @@ final class OverlayWindowController: OverlayPresenting {
 
     func hide() {
         _ = layoutCoordinator.visibilityDidChange(isVisible: false)
-        panel?.orderOut(nil)
+        panel?.performProgrammaticHide()
         AppLogger.ui.info("Overlay presenter hide requested")
     }
 
@@ -134,6 +138,25 @@ final class OverlayWindowController: OverlayPresenting {
 }
 
 private final class OverlayPanel: NSPanel {
+    var onDismissRequested: (() -> Void)?
+    private var suppressDismissOnResign = false
+
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
+
+    override func resignKey() {
+        super.resignKey()
+
+        guard suppressDismissOnResign == false else { return }
+        guard isVisible else { return }
+
+        AppLogger.ui.debug("Overlay panel resigned key status; dismissing launcher")
+        onDismissRequested?()
+    }
+
+    func performProgrammaticHide() {
+        suppressDismissOnResign = true
+        orderOut(nil)
+        suppressDismissOnResign = false
+    }
 }
